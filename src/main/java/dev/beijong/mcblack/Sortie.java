@@ -81,6 +81,7 @@ public final class Sortie implements Flight.Airspace {
     }
 
     public Flight flight() { return flight; }
+    boolean crewMember(UUID id) { return welcomed.contains(id); }
     public boolean climbing(UUID id) { return ladder.holding(id); }
 
     void placed(ServerPlayer player, BlockPos pos) {
@@ -116,6 +117,7 @@ public final class Sortie implements Flight.Airspace {
     }
 
     String board(ServerPlayer player, Flight.Role role) {
+        if (!crewMember(player.getUUID())) return "本局仅限登记的七名队员登机。";
         if (blocks.isEmpty()) return "请先用 /black assemble 装配直升机。";
         UUID id = player.getUUID();
         if (climbing(id)) return "请先沿梯爬回甲板。";
@@ -198,7 +200,8 @@ public final class Sortie implements Flight.Airspace {
     /** GateRoute already moved the origin. Keep local positions, blocks and inventories in place. */
     boolean transfer(ServerLevel destination, Flight.Point previous) {
         var passengers = flight.crew().keySet().stream().map(this::player).toList();
-        if (passengers.size() != 7 || passengers.stream().anyMatch(p -> p == null || !p.isAlive()
+        if (passengers.size() != 7 || !flight.crew().keySet().equals(welcomed)
+                || passengers.stream().anyMatch(p -> p == null || !p.isAlive()
                 || p.isSpectator() || !flight.walking(p.getUUID())
                 && (!p.isPassenger() || p.getVehicle() != seats.get(p.getUUID())))) {
             flight.holdAt(previous);
@@ -287,7 +290,7 @@ public final class Sortie implements Flight.Airspace {
         }
         if (!flight.airborne()) {
             for (var player : level.players()) {
-                if (player.isPassenger() || climbing(player.getUUID()) || !nearby(player)) continue;
+                if (!crewMember(player.getUUID()) || player.isPassenger() || climbing(player.getUUID()) || !nearby(player)) continue;
                 Input keys = player.getLastClientInput();
                 flight.enterDoor(player.getUUID(), new Flight.Point(player.getX(), player.getY(), player.getZ()),
                         player.getYRot(), axis(keys.forward(), keys.backward()), axis(keys.left(), keys.right()),

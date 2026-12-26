@@ -57,6 +57,23 @@ public final class ReviveCheck implements FabricClientGameTest {
                     for (var mate : crew) mate.command(s, "board");
                     mission = BlackEscape.current();
                     check(mission.flight.aboard() == 7, "seven aboard");
+                    // One member steps out. A late participant may neither take their spot nor grab the rope.
+                    crew.getLast().command(s, "leave");
+                    var visitor = ScriptCrew.join(s, 7);
+                    try {
+                        visitor.player().teleportTo(-3, 159, 0);
+                        visitor.command(s, "board");
+                        check(mission.flight.aboard() == 6, "eighth player cannot substitute for a missing crew member");
+                        command(p, "ladder");
+                        visitor.verticalInput(true, false);
+                        mission.tick();
+                        check(!mission.climbing(visitor.player().getUUID()), "rope remains reserved for original crew");
+                        command(p, "haul");
+                    } finally {
+                        visitor.disconnect(s);
+                    }
+                    crew.getLast().command(s, "board");
+                    check(mission.flight.aboard() == 7, "original member can board again");
                     mission.cargo.values().iterator().next().setItem(0, new ItemStack(Items.DIAMOND, 3));
                     p.getInventory().clearContent();
                     p.addItem(new ItemStack(Items.ENDER_PEARL, 2));
