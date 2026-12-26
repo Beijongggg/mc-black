@@ -13,7 +13,7 @@ public final class Flight {
 
     private static final List<Point> CABIN = List.of(
         new Point(1, 0, 0), new Point(-1, 0, 0), new Point(0, 0, -1),
-        new Point(1, 0, -2), new Point(-1, 0, -2), new Point(0, 0, 1), new Point(0, 0, -3)
+        new Point(1, 0, -2), new Point(-1, 0, -2), new Point(0, 0, 1), new Point(0, 0, -2)
     );
     private final Map<UUID, Point> crew = new LinkedHashMap<>();
     private Point position = new Point(0.5, 160, 0.5);

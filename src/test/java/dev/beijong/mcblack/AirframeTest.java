@@ -2,6 +2,7 @@ package dev.beijong.mcblack;
 
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,6 +33,24 @@ final class AirframeTest {
         assertTrue(unseen.isEmpty(), "装配会遗漏 " + unseen);
     }
 
+    @Test void sevenCrewFitBeforeAndAfterTakingTheControls() {
+        Flight flight = new Flight();
+        for (int n = 0; n < 7; n++) assertTrue(flight.board(new UUID(0, n), Flight.Role.CABIN));
+        checkStandingRoom(flight);
+        assertTrue(flight.board(new UUID(0, 0), Flight.Role.PILOT));
+        assertTrue(flight.board(new UUID(0, 1), Flight.Role.COPILOT));
+        checkStandingRoom(flight);
+    }
+
+    private static void checkStandingRoom(Flight flight) {
+        assertEquals(7, new HashSet<>(flight.crew().values()).size(), "七人站位重叠");
+        for (var seat : flight.crew().values()) {
+            assertTrue(occupied(seat.x(), seat.y() - .05, seat.z()), "脚下无甲板 " + seat);
+            assertFalse(occupied(seat.x(), seat.y() + .1, seat.z()), "腿部穿入机身 " + seat);
+            assertFalse(occupied(seat.x(), seat.y() + 1.62, seat.z()), "视线埋入机身 " + seat);
+        }
+    }
+
     @Test void rotorStaysWithinGateClearance() {
         assertTrue(occupied(0, 1.5, -9.3), "尾梁不可辨");
         for (int side : new int[]{-1, 1}) {
@@ -58,7 +77,7 @@ final class AirframeTest {
 
     @Test void copilotCanFollowTheSpotlightAsItSwingsTowardTheLadder() {
         Flight flight = new Flight();
-        var id = new java.util.UUID(0, 1);
+        var id = new UUID(0, 1);
         assertTrue(flight.board(id, Flight.Role.COPILOT));
         var seat = flight.crew().get(id);
         // 预演约 12.97 秒，光斑正从街沿向梯脚收近。取相对甲板的位置。
