@@ -118,6 +118,7 @@ public final class GateVista {
             glow(side * 30, 14, -.4, 32, 43, alpha(0x5d2bd4, .24 * night));
         }
         if (p <= 0) return;
+        risingDebris();
         double bloom = sat((p - .08) / .87);
         // Dust ejected at the leading edge of the eclipse crosses the landscape ahead of the stars.
         for (int side : new int[]{-1,1}) {
@@ -145,6 +146,31 @@ public final class GateVista {
         for (int side : new int[]{-1,1}) {
             glow(side * radius, 0, -.5, 28*bloom, .47, alpha(0xbbdcff, .93*flash));
             glow(side * radius, 0, -.55, 5*bloom, 7*bloom, alpha(0x9676ff, .84*flash));
+        }
+    }
+
+    // Smaller fragments around the blocks remain visible beyond the display entity tracking range.
+    private void risingDebris() {
+        for (int i = 0; i < 38; i++) {
+            int side = i % 2 == 0 ? 1 : -1;
+            double size = .45 + 2.1*noise(i+24);
+            double x = side*(23 + 16*noise(i+34) - p*2);
+            double z = 7 + 24*noise(i+64);
+            double y = -25 + (17 + 42*noise(i+5))*p + p*sin(t*1.2+i);
+            double wake = sin(PI*p);
+            glow(x, y+size, z+1, size*2.35, 3*size, alpha(0x725cea, .45*p));
+            glow(x, y-4, z+.5, size*.54, 14, alpha(0x9358ed, wake*.72));
+            for (int j = 0; j < 5; j++) {
+                double w = j == 0 ? size : size*(.18 + .52*noise(i*13+j));
+                double dx = j == 0 ? 0 : size*(noise(9*i+j)-.5)*2.2;
+                double dy = j == 0 ? 0 : size*(noise(7*i+j)-.6)*2.8;
+                double left = x+dx-w*.5;
+                wash(left+w*.5, y+dy, z-j*.1, w, w, alpha(0x281a39, p), alpha(0x110e23, p));
+                wash(left+w*.48, y+dy+w*.89, z-j*.1-.01, w*.95, w*.11,
+                        alpha(0x574195, p), alpha(0xa68ef6, p));
+                if (j > 0) wash(left, y+dy-2*j*p, z, .16, .19,
+                        alpha(0xff7334, p), alpha(0xffcc78, p));
+            }
         }
     }
 
@@ -220,8 +246,8 @@ public final class GateVista {
 
     private void rift() {
         horizon(0);
-        glow(0, 14, 30, 140, 80, 0x9be71c04);
-        glow(0, 4, 17, 55, 55, 0x79ff5109);
+        glow(0, 14, 30, 140, 80, 0x67e71c04);
+        glow(0, 4, 17, 55, 55, 0x46ff5109);
         for (int side : new int[]{-1, 1}) {
             // Light thrown above the ridge. The ember currents converge on the lintel.
             glow(side * 19, 19, -1, 36, 43, 0xafff1702);
@@ -262,23 +288,24 @@ public final class GateVista {
         for (int i = 0; i <= 82; i++) {
             Pool left = null, aboveLeft = null;
             double u = i/82.;
-            double wave = sin(13*u - 3*t + side) + .37*sin(36*u - 8*t + side*3);
-            double split = sat(p*1.25 + .37*u - .25 + wave*.04);
-            double bank = split*(21 + 2*wave + side*1.2) + 8*u*u;
-            double width = 17.6 - 7.3*split + 1.5*sin(u*13 + side*4);
+            double wave = sin(9*u - 1.8*t + side) + .33*sin(23*u - 4*t + side*3);
+            double split = sat(p*(1.03 + u*.55 + .08*wave) - .01);
+            double bank = split*(21 + wave + side*.55) + 8*pow(u, 4) - .1;
+            double width = 18.8 - 7.3*split + .85*sin(u*13 + side*4);
             for (int j = 0; j < row.length; j++) {
                 double v = j/40.;
                 // Follow the current, accelerating downwards. Shear breaks the skin into drifting plates.
-                double flow = 36*log1p(u*1.8) - 9*t + side*5;
-                double cross = v*14 + 1.3*sin(flow*.51+v*4) + .74*sin(flow + v*12);
-                double vein = sin(cross*1.7 + cos(flow*.81)) + sin(flow*.67 + cos(1.4*cross))
-                        + .83*sin(3.6*cross + 1.2*flow) + .47*sin(5*cross - 2.65*flow);
-                double heat = 1 - .51*abs(vein) + .16*sin(cross*.87+flow*.37);
-                double lip = 16 + split*(5*sin(v*19 + t*2 + side) - 5*v + 3*cos(v*7 + t));
-                double x = side*(bank + v*width + v*wave + .19*vein*(v+split));
-                double y = lip*(1-u) - u*36;
-                double z = 2 - 15*u*u + wave + .52*vein - split*4*v;
-                var point = new Pool(x, y, z, lava(heat, sat((1-u)*10)*sat((1-v)*14)));
+                double flow = 10*log1p(u*1.8) - 2.4*t + side*5;
+                double cross = v*6 + .43*sin(flow*.87 + v*4) + .11*sin(2*flow + v*9);
+                double crust = field(cross, flow) + .46*field(2.4*cross, 2.1*flow)
+                        + .19*field(5.2*cross, 5*flow);
+                double heat = .9 - 1.24*abs(crust-.77) + .12*sin(cross*3 + flow);
+                double x = side*(bank + v*width + .41*v*wave);
+                double y = 16 - 52*u;
+                double z = 2 - 15*u*u + .53*wave + .24*crust - split*4*v;
+                double spray = sat((u + .07*crust - .08*v)*14);
+                double opacity = sat((1-u)*10)*sat((1-v)*14)*(1-split+split*spray);
+                var point = new Pool(x, y, z, lava(heat, opacity));
                 if (i > 0 && j > 0) {
                     aboveLeft.emit(out);
                     row[j].emit(out);
@@ -291,10 +318,19 @@ public final class GateVista {
         }
     }
 
+    private static double field(double x, double y) {
+        int col = (int)floor(x), row = (int)floor(y);
+        int a = col + row*137;
+        double u = x - col, v = y - row;
+        u *= u*(3-2*u);
+        v *= v*(3-2*v);
+        return (1-v)*((1-u)*noise(a) + u*noise(a+1)) + v*((1-u)*noise(a+137) + u*noise(a+138));
+    }
+
     private static int lava(double heat, double opacity) {
-        int red = (int)(33 + 222*sat(heat*1.8));
-        int green = (int)(9 + 219*sat((heat-.38)*1.54));
-        int blue = (int)(19 + 119*sat((heat-.92)*5));
+        int red = (int)(43 + 212*sat((heat-.14)*2.6));
+        int green = (int)(8 + 189*sat((heat-.5)*2.04));
+        int blue = (int)(14 + 93*sat((heat-.9)*7));
         return alpha(red << 16 | green << 8 | blue, opacity);
     }
 
