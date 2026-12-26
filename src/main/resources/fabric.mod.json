@@ -6,7 +6,7 @@
   "environment": "*",
   "entrypoints": {
     "main": ["dev.beijong.mcblack.BlackEscape", "dev.beijong.mcblack.FogSync"],
-    "client": ["dev.beijong.mcblack.FogClient"]
+    "client": ["dev.beijong.mcblack.FogClient", "dev.beijong.mcblack.DeckClient"]
   },
   "mixins": ["mcblack.mixins.json"],
   "depends": {
