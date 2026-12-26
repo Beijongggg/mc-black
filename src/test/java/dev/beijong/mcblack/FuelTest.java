@@ -107,4 +107,18 @@ class FuelTest {
         run(60, up, false);
         assertFalse(flight.enterDoor(helper, right, -90, 1, 0, deck));
     }
+
+    @Test void startingFuelCanSkipTheFirstYardOrCoverTwoFortySecondTripsAndARelaunch() {
+        flight.board(pilot, Flight.Role.PILOT);
+        run(60, up, true);
+        run(700, new Flight.Controls(1, 0, false, false, 0), true);
+        assertTrue(flight.position().z() > 420);
+        run(16, hover, true);
+        run(10, new Flight.Controls(0, 0, false, true, 0), true);
+        assertTrue(flight.landed());
+        run(1600, hover, true);
+        run(60, up, true);
+        assertTrue(flight.airborne());
+        assertTrue(flight.fuelHeat() > 0);
+    }
 }
