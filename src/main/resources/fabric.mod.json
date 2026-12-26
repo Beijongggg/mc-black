@@ -8,6 +8,7 @@
     "main": ["dev.beijong.mcblack.BlackEscape", "dev.beijong.mcblack.FogSync"],
     "client": ["dev.beijong.mcblack.FogClient"]
   },
+  "mixins": ["mcblack.mixins.json"],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "26.4.1",
