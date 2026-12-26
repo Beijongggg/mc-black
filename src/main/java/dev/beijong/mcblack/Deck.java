@@ -95,9 +95,9 @@ final class Deck {
 
     byte focus(ServerPlayer player) {
         var hit = target(player);
-        if (hit == null) return 0;
+        if (hit == null) return DeckFocus.NONE;
         var state = sortie.blocks.get(hit.getBlockPos());
-        return (byte) (state.is(Blocks.BARREL) || state.is(Blocks.CRAFTING_TABLE) ? 2 : 1);
+        return state.is(Blocks.BARREL) || state.is(Blocks.CRAFTING_TABLE) ? DeckFocus.OPENABLE : DeckFocus.SURFACE;
     }
 
     private boolean nearby(Player player, BlockPos pos) {

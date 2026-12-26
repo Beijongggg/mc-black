@@ -19,7 +19,7 @@ record DeckSync(Flight.Point feet, byte focus) implements CustomPacketPayload {
 
     static void send(ServerPlayer player, Flight.Point feet) {
         if (player != null && ServerPlayNetworking.canSend(player, TYPE)) {
-            ServerPlayNetworking.send(player, new DeckSync(feet, (byte) 0));
+            ServerPlayNetworking.send(player, new DeckSync(feet, DeckFocus.NONE));
         }
     }
 
