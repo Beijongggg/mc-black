@@ -32,6 +32,12 @@ final class AirframeTest {
         }
     }
 
+    @Test void crewAtDoorEdgeCanSeeLadderFoot() {
+        for (double t = 0; t < 1; t += 0.002) {
+            assertTrue(!occupied(-2.5 - .1 * t, 1.62 - 9.62 * t, 0), "舱门边沿遮住梯脚");
+        }
+    }
+
     private static boolean occupied(double x, double y, double z) {
         return Airframe.parts().stream().anyMatch(p ->
             Math.abs(p.x() - x) < p.sx() / 2 && Math.abs(p.y() - y) < p.sy() / 2

@@ -26,7 +26,8 @@ public final class Airframe {
             parts.add(new Part(black, side * 1.75, -.90, 0, .22, .20, 7.2, false));
             for (int end : new int[]{-1, 1})
                 parts.add(new Part(dark, side * 1.75, -.67, end * 2.25, .24, .26, .32, false));
-            parts.add(new Part(amber, side * 2.505, -.12, 0, .06, .21, 2.8, false));
+            for (int end : new int[]{-1, 1})
+                parts.add(new Part(amber, side * 2.505, -.12, end * .98, .06, .21, .81, false));
         }
 
         // 低机鼻和开放的驾驶窗。门柱靠后，副驾可以直接俯视右下方。
