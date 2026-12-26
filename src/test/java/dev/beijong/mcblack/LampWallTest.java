@@ -1,0 +1,43 @@
+package dev.beijong.mcblack;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class LampWallTest {
+    @Test void beamReachesTheLipOfTheBrickWallWithoutFillingItsShadow() {
+        // Same street as the client fixture, with pavement at y=0.
+        var lamp = new BlackTide.Beam(.5,14,-11.5,0,-14,12);
+        var field = new FogField();
+        field.receive(new BlackTide(101,12,3), lamp);
+        BlackTide.Scene street = (light,x,y,z) -> {
+            double t = z >= -2 ? 9.5 / (z+11.5) : Double.POSITIVE_INFINITY;
+            double wx = .5 + (x-.5)*t, wy = 14 + (y-14)*t;
+            if (t <= 1 && wx >= 1 && wx <= 6 && wy >= 0 && wy <= 6)
+                return new BlackTide.Hit(wx,wy,-2);
+            if (y > 0) return null;
+            t = 14 / (14-y);
+            return new BlackTide.Hit(.5 + (x-.5)*t, 0, -11.5 + (z+11.5)*t);
+        };
+        var patches = FogMesh.capture(field, street, .5,1.62,-3.5).stream()
+                .filter(q -> (q.a().argb() >> 16 & 255) > 220 && q.a().alpha() > 40).toList();
+        // The lamp faces the wall's front at z=-2. The point 15 cm inside the edge
+        // is in direct view of the bulb. A one-block pavement patch underneath is in shadow.
+        assertTrue(patches.stream().anyMatch(q -> Math.abs(q.a().z()+2) < .04
+                && contains(q, 1.15, 3, false)), "dark notch on the exposed wall");
+        assertFalse(patches.stream().anyMatch(q -> q.a().y() < .04
+                && contains(q,3.5,.5,true)), "light leaking behind the wall");
+    }
+
+    private static boolean contains(FogMesh.Quad q, double x, double y, boolean floor) {
+        var points = new FogMesh.Vertex[]{q.a(),q.b(),q.c(),q.d(),q.a()};
+        boolean inside = false;
+        for (int i=1; i<points.length; i++) {
+            var a = points[i-1];
+            var b = points[i];
+            double lo = floor ? a.z() : a.y(), hi = floor ? b.z() : b.y();
+            if ((lo > y) != (hi > y) && x < a.x() + (b.x()-a.x()) * (y-lo)/(hi-lo)) inside = !inside;
+        }
+        return inside;
+    }
+}

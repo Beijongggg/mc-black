@@ -20,6 +20,9 @@ public record BlackTide(long tick, double frontZ, double crestY) {
 
     /** Both upright and oblique beams are measured perpendicular to the lamp's axis. */
     public record Beam(double x, double y, double z, double dx, double dy, double dz) {
+        /** Local X while operating the lamp. The deck ends at -2.5 and masks a vertical view. */
+        public static final double LEAN_X = -2.70;
+
         static final int RANGE = 64;
 
         public Beam {
