@@ -48,6 +48,7 @@ public final class SiteCheck implements FabricClientGameTest {
                         && mc.player != null && Math.abs(mc.player.getX() - center.getX() - 1.5) < .01);
                 client.waitTicks(6);
                 world.getConnection().waitForChunksRender();
+                client.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
                 shot(client, "site-" + kind.name());
                 if (kind == YARD) yard(client, world, center);
             }
