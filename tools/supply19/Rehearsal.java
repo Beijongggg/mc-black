@@ -1,5 +1,6 @@
 import dev.beijong.mcblack.Airframe;
 import dev.beijong.mcblack.BlackTide;
+import dev.beijong.mcblack.Flight;
 import dev.beijong.mcblack.SupplySite;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -27,25 +28,31 @@ public final class Rehearsal {
     }
 
     public static void main(String[] args) throws IOException {
-        tape.append("const scenes=[");
+        tape.append("const scenes={");
         for (var kind : SupplySite.Kind.values()) {
             world.clear();
             SupplySite.build(Rehearsal::put, kind);
+            tape.append(kind.name()).append(":");
             frame();
         }
         world.clear();
+        tape.append("airframe:");
         for (var p : Airframe.parts()) put(p.x(),p.y(),p.z(),p.block());
         frame();
         world.clear();
         SupplySite.build(Rehearsal::put, SupplySite.Kind.YARD);
         for (boolean rising : new boolean[]{false,true}) {
+            tape.append(rising ? "uplift:[" : "rift:[");
             for (int i = 1; i <= 8; i++) {
                 SupplySite.quake(Rehearsal::put, (x,y,z) ->
                     put(x,y+1,z,world.getOrDefault(new Cell(x,y,z),"air")), rising, i);
                 frame();
             }
+            tape.append("],");
         }
-        tape.append("];\nconst waves=[");
+        var pilot = Flight.PILOT_SEAT;
+        tape.append("};\nconst pilotEye=[").append(pilot.x()).append(',').append(pilot.y()+1.62)
+                .append(',').append(pilot.z()).append("];\nconst waves=[");
         for (int i = 0; i <= 100; i++) {
             var tide = new BlackTide(i, -13 + .17*i, 1 + .035*i);
             tape.append('[');
