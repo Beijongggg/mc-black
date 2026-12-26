@@ -126,7 +126,11 @@ public final class Flight {
             }
             return;
         }
-        if (piloted) yaw = wrap(yaw + Math.clamp(wrap(input.yaw - yaw), -3, 3));
+        if (piloted) {
+            double previousYaw = yaw;
+            yaw = wrap(yaw + Math.clamp(wrap(input.yaw - yaw), -3, 3));
+            if (yaw != previousYaw && !sky.clear(position)) yaw = previousYaw;
+        }
         Point aim = piloted ? world(0.42 * input.left, 0, 0.65 * input.forward) : position;
         vx = approach(vx, aim.x - position.x, 0.055);
         vz = approach(vz, aim.z - position.z, 0.055);
