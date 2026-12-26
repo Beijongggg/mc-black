@@ -41,6 +41,8 @@ public final class CampaignCheck implements FabricClientGameTest {
     private volatile int rotorChanges;
     private Level lastRotorWorld;
     private long lastRotorNanos;
+    private volatile int serverTicks;
+    private int previousRotorTick;
     private static final BlockPos BARREL = new BlockPos(-1, 0, -3);
     private static final BlockPos PLANK = new BlockPos(-5, -1, -1);
 
@@ -60,12 +62,15 @@ public final class CampaignCheck implements FabricClientGameTest {
                 mc.getSoundManager().addListener((sound, event, radius, relative) -> {
                     if (!sound.getIdentifier().getPath().equals("entity.phantom.flap") || mc.level == null) return;
                     long now = System.nanoTime();
+                    int tick = serverTicks;
                     if (lastRotorWorld != null && lastRotorWorld.dimension() != mc.level.dimension()) {
                         rotorChanges++;
-                        log("rotor sound events across worlds: " + (now - lastRotorNanos) / 1_000_000 + " ms apart");
+                        log("rotor sound events across worlds: " + (now - lastRotorNanos) / 1_000_000 + " ms apart, "
+                                + (tick - previousRotorTick) + " intervening server tick ends");
                     }
                     lastRotorWorld = mc.level;
                     lastRotorNanos = now;
+                    previousRotorTick = tick;
                 });
             });
             try {
@@ -580,6 +585,7 @@ public final class CampaignCheck implements FabricClientGameTest {
     }
 
     private void observe(MinecraftServer s) {
+        serverTicks++;
         crew.forEach(ScriptCrew::tickConnection);
         if (source == null || crew.isEmpty()) return;
         var f = aircraft.flight;
