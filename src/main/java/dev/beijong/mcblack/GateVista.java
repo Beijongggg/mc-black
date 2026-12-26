@@ -300,10 +300,11 @@ public final class GateVista {
 
     // Wide banks below the flight deck twist into two tapered, rolling streams at the sill.
     private void smoke() {
+        // Only the opening stroke accelerates the current. Hover time must not amplify that stroke.
         for (int side : new int[]{-1,1}) {
             for (int j = 0; j < 3; j++) {
                 for (int i = 0; i < 36; i++) {
-                    double u = (i/36. + t*(.018 + p*.09) + j*.21 + side*.06 + 1) % 1;
+                    double u = (i/36. + .064*t + .21*p + j*.21 + side*.06 + 1) % 1;
                     double turn = 7*u + j*1.37 + 1.25*t + side*.78;
                     double lift = p * u*u;
                     double span = (1 - u)*28 + 4;

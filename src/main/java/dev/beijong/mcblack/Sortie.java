@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -26,6 +27,7 @@ public final class Sortie implements Flight.Airspace {
     final Flight flight = new Flight();
     final Deck deck = new Deck(this);
     final Pursuit pursuit = new Pursuit();
+    final GatePassage gates = new GatePassage();
     final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     final RopeLadder ladder = new RopeLadder(flight, (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
     final Rescue rescue = new Rescue(this);
@@ -112,7 +114,8 @@ public final class Sortie implements Flight.Airspace {
         Flight.Point feet = flight.passenger(id);
         if (anchor == null || anchor.isRemoved()) {
             DeckSync.send(player, null);
-            player.teleportTo(level, feet.x(), feet.y(), feet.z(), Set.of(), (float) flight.yaw(), 0, true);
+            if (!player.isChangingDimension())
+                player.teleportTo(level, feet.x(), feet.y(), feet.z(), Set.of(), (float) flight.yaw(), 0, true);
             anchor = new FlightPiece(level);
             anchor.carry(player, feet);
             if (!level.addFreshEntity(anchor)) return false;
@@ -140,6 +143,40 @@ public final class Sortie implements Flight.Airspace {
             seat.ejectPassengers();
             seat.discard();
         }
+    }
+
+    /** GateRoute already moved the origin. Keep local positions, blocks and inventories in place. */
+    boolean transfer(ServerLevel destination, Flight.Point previous) {
+        var passengers = flight.crew().keySet().stream().map(this::player).toList();
+        if (passengers.size() != 7 || passengers.stream().anyMatch(p -> p == null || !p.isAlive()
+                || p.isSpectator() || !flight.walking(p.getUUID())
+                && (!p.isPassenger() || p.getVehicle() != seats.get(p.getUUID())))) {
+            flight.holdAt(previous);
+            return false;
+        }
+        for (var passenger : passengers) {
+            if (passenger.containerMenu != passenger.inventoryMenu) passenger.closeContainer();
+            DeckSync.send(passenger, null);
+            unseat(passenger.getUUID());
+        }
+        clearProjections();
+        for (var passenger : passengers) {
+            if (!movePassenger(passenger, destination)) {
+                flight.holdAt(previous);
+                for (var moved : passengers) {
+                    if (moved.level() != level) movePassenger(moved, level);
+                }
+                return false;
+            }
+        }
+        level = destination;
+        return true;
+    }
+
+    private boolean movePassenger(ServerPlayer passenger, ServerLevel destination) {
+        var p = flight.passenger(passenger.getUUID());
+        return passenger.teleportTo(destination, p.x(), p.y(), p.z(), Set.of(),
+                passenger.getYRot(), passenger.getXRot(), true);
     }
 
     String leave(ServerPlayer player) {
@@ -172,8 +209,8 @@ public final class Sortie implements Flight.Airspace {
         if (blocks.isEmpty()) return "待装配。空手右键磁石或 /black assemble。";
         String phase = flight.fuelHeat() == 0 ? (flight.airborne() ? "下沉" : "停机")
                 : flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
-        return Instruments.hud(flight.fuelPercent(), flight.aboard(), flight.bearing(0.5, 700.5), phase)
-                + (level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? Supplies.markers(flight) : "");
+        return (level.dimension() == Level.NETHER ? GateRoute.END : GateRoute.NETHER).hud(flight, phase)
+                + (level.dimension() == Level.OVERWORLD ? Supplies.markers(flight) : "");
     }
 
     void tick() {
@@ -196,16 +233,21 @@ public final class Sortie implements Flight.Airspace {
         Input input = pilot == null ? Input.EMPTY : pilot.getLastClientInput();
         var controls = new Flight.Controls(axis(input.forward(), input.backward()), axis(input.left(), input.right()),
                 input.jump(), input.shift(), pilot == null ? flight.yaw() : pilot.getYRot());
+        var previous = flight.position();
         flight.tick(flight.pilot(), controls, this);
+        for (UUID id : List.copyOf(flight.crew().keySet())) {
+            if (flight.walking(id)) walk(player(id));
+        }
         flight.balance(blocks.keySet(), this);
+        rescue.tick();
+        gates.tick(this, previous, controls.forward() > 0);
         render();
         for (UUID id : List.copyOf(flight.crew().keySet())) {
             ServerPlayer passenger = player(id);
             if (passenger == null) remove(id);
-            else if (flight.walking(id)) walk(passenger);
+            else if (flight.walking(id)) DeckSync.stand(passenger, flight.passenger(id), deck);
             else if (!seat(passenger)) remove(id);
         }
-        rescue.tick();
         if (ticks++ % 5 == 0 || flight.signal()) updateHud();
         sound();
     }
@@ -215,9 +257,8 @@ public final class Sortie implements Flight.Airspace {
         Input keys = passenger.getLastClientInput();
         var local = flight.walk(id, axis(keys.forward(), keys.backward()), axis(keys.left(), keys.right()),
                 passenger.getYRot(), keys.shift(), (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
-        var feet = flight.world(local.x(), local.y(), local.z());
-        if (flight.walking(id)) DeckSync.stand(passenger, feet, deck);
-        else {
+        if (!flight.walking(id)) {
+            var feet = flight.world(local.x(), local.y(), local.z());
             DeckSync.send(passenger, null);
             passenger.teleportTo(feet.x(), feet.y(), feet.z());
         }
@@ -279,6 +320,7 @@ public final class Sortie implements Flight.Airspace {
 
     void close() {
         ladder.hangers().forEach(this::remove);
+        gates.close();
         pursuit.reset();
         List.copyOf(seats.keySet()).forEach(this::remove);
         clearProjections();
