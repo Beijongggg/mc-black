@@ -48,7 +48,10 @@ public final class SiteCheck implements FabricClientGameTest {
                         && mc.player != null && Math.abs(mc.player.getX() - center.getX() - 1.5) < .01);
                 client.waitTicks(6);
                 world.getConnection().waitForChunksRender();
-                client.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
+                client.runOnClient(mc -> {
+                    mc.gui.hud.getChat().clearMessages(false);
+                    mc.gui.toastManager().clear();
+                });
                 shot(client, "site-" + kind.name());
                 if (kind == YARD) yard(client, world, center);
             }
@@ -78,6 +81,28 @@ public final class SiteCheck implements FabricClientGameTest {
             world.getConnection().waitForChunksRender();
             shot(client, up ? "site-uplift" : "site-rift");
         }
+        // Keep the same approach camera. Show the lost site last so neither
+        // the return walk nor the two ground changes are hidden by this wave.
+        var lost = new BlackTide(115, 8, 93.3);
+        server.runOnServer(s -> {
+            var level = s.overworld();
+            double lowest = Double.POSITIVE_INFINITY;
+            for (int x = -2; x <= 2; x++) for (int z = -3; z <= 3; z++) {
+                if (Math.abs(x) != 2 && z != 0) continue;
+                var h = center.offset(x,0,z);
+                check(level.getBlockState(h).is(Blocks.CONCRETE.white()), "missing H at " + h);
+                lowest = Math.min(lowest, lost.height(h.getX()+.5, h.getZ()+.5));
+            }
+            check(lowest > center.getY()+1, "H still above the fog");
+            var marker = center.offset(-13,5,0);
+            check(level.getBlockState(marker).is(Blocks.CONCRETE.orange()), "missing orange marker");
+            double fog = lost.height(marker.getX()+.5, marker.getZ()+.5);
+            check(fog < marker.getY(), "marker under the fog");
+            System.out.println("[site19] lost: H fog min=" + lowest + " marker fog=" + fog);
+            FogSync.show(level, lost, null);
+        });
+        client.waitTicks(3);
+        shot(client, "site-lost");
     }
 
     private static void incoming(ClientGameTestContext client, TestSingleplayerContext world, String name, long tick) {

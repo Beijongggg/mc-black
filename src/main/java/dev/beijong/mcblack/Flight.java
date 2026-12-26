@@ -15,12 +15,12 @@ public final class Flight {
         new Point(1, 0, 0), new Point(-1, 0, 0), new Point(0, 0, -1),
         new Point(1, 0, -2), new Point(-1, 0, -2), new Point(0, 0, 1), new Point(0, 0, -2)
     );
-    private static final Point LEFT = new Point(1, 0, 2), RIGHT = new Point(-2, 0, 2);
+    public static final Point PILOT_SEAT = new Point(1, 0, 2), COPILOT_SEAT = new Point(-2, 0, 2);
 
     static List<Point> seats() {
         var seats = new java.util.ArrayList<>(CABIN);
-        seats.add(LEFT);
-        seats.add(RIGHT);
+        seats.add(PILOT_SEAT);
+        seats.add(COPILOT_SEAT);
         return seats;
     }
 
@@ -45,7 +45,30 @@ public final class Flight {
     public UUID copilot() { return copilot; }
     public Map<UUID, Point> crew() { return Collections.unmodifiableMap(crew); }
     public int aboard() { return crew.size(); }
-    public int fuelPercent() { return 40; }
+
+    // Forty units per flight tick keep both the 1/4 idle rate and lamp surcharge exact.
+    private static final int SECOND = 20 * 40, CAPACITY = 300 * SECOND;
+    private int heat = 120 * SECOND;
+    private boolean alarm;
+
+    public boolean lowFuelSignal() { return alarm; }
+
+    public int fuelHeat() { return heat; }
+    public int fuelPercent() { return Math.ceilDiv(heat * 100, CAPACITY); }
+
+    /** After the whole crew has retreated to the landing pad. */
+    public void restart(int seconds) {
+        spool = coasting = 0;
+        vx = vz = 0;
+        heat = Math.clamp(seconds, 0, CAPACITY / SECOND) * SECOND;
+        alarm = false;
+    }
+
+    public boolean refuel(int burnTicks) {
+        if (burnTicks <= 0 || heat == CAPACITY) return false;
+        heat = (int) Math.min(CAPACITY, heat + burnTicks * 10L);
+        return true;
+    }
 
     public boolean board(UUID id, Role role) {
         if (aboard() >= 7 && !crew.containsKey(id)) return false;
@@ -55,11 +78,11 @@ public final class Flight {
         crew.put(id, switch (role) {
             case PILOT -> {
                 pilot = id;
-                yield LEFT;
+                yield PILOT_SEAT;
             }
             case COPILOT -> {
                 copilot = id;
-                yield RIGHT;
+                yield COPILOT_SEAT;
             }
             case CABIN -> CABIN.stream().filter(p -> !crew.containsValue(p)).findFirst().orElseThrow();
         });
@@ -136,6 +159,20 @@ public final class Flight {
         return !airborne() && Math.abs(delta.y) <= 2 && Math.hypot(delta.x, delta.z) <= 6;
     }
 
+    /** The physical apron is one block below deck. Only an inward step crosses the sill. */
+    public boolean enterDoor(UUID id, Point feet, double facing, double forward, double left, Deck deck) {
+        if (airborne() || crew.containsKey(id) || aboard() >= 7) return false;
+        Point local = local(feet.x, feet.y, feet.z);
+        double side = Math.signum(local.x), angle = Math.toRadians(facing - yaw);
+        if (Math.abs(Math.abs(local.x) - 2.5) > .45 || Math.abs(local.z) > 1.15
+                || local.y < -1.1 || local.y > .3
+                || side * (left * Math.cos(angle) - forward * Math.sin(angle)) >= -.25) return false;
+        var doorway = new Point(side * 2, 0, local.z);
+        if (!canStand(doorway, deck, true)) return false;
+        crew.put(id, doorway);
+        return true;
+    }
+
     public double yaw() { return yaw; }
 
     private static double wrap(double degrees) {
@@ -153,7 +190,10 @@ public final class Flight {
     private double vx, vz, yaw;
     public boolean landed() { return spool == 0; }
     public boolean signal() { return spool == 1; }
-    public double rotor() { return 0.15 + 0.85 * spool / SPOOL_TICKS; }
+    private int coasting;
+    public double rotor() {
+        return (0.15 + 0.85 * spool / SPOOL_TICKS) * (1 - coasting / 60.0);
+    }
 
     public boolean airborne() { return spool == SPOOL_TICKS; }
 
@@ -165,7 +205,17 @@ public final class Flight {
     }
 
     public void tick(UUID id, Controls input, Airspace sky) {
+        tick(id, input, sky, false);
+    }
+
+    public void tick(UUID id, Controls input, Airspace sky, boolean lamp) {
         boolean piloted = pilot != null && pilot.equals(id);
+        boolean idling = landed() && !(piloted && input.up && !input.down);
+        boolean aboveReserve = heat > CAPACITY / 5;
+        heat = Math.max(0, heat - (idling ? 1 : 4) * (lamp ? 13 : 10));
+        alarm = aboveReserve && heat <= CAPACITY / 5;
+        coasting = heat == 0 ? Math.min(60, coasting + 1) : 0;
+        if (heat == 0) piloted = false;
         if (!airborne()) {
             if (!piloted || input.down) spool = 0;
             else if (spool > 0 || input.up) spool++;
@@ -184,7 +234,7 @@ public final class Flight {
         Point aim = piloted ? world(0.42 * input.left, 0, 0.65 * input.forward) : position;
         vx = approach(vx, aim.x - position.x, 0.055);
         vz = approach(vz, aim.z - position.z, 0.055);
-        double altitude = position.y + (!piloted ? 0 : input.up ? 0.25 : input.down ? -0.25 : 0);
+        double altitude = position.y + (heat == 0 ? -0.10 : !piloted ? 0 : input.up ? 0.25 : input.down ? -0.25 : 0);
         Point move = new Point(position.x + vx, position.y, position.z + vz);
         if (vx != 0 || vz != 0) {
             if (sky.clear(move)) position = move;

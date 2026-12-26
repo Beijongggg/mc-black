@@ -5,8 +5,8 @@
   "name": "黑雾逃生",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.beijong.mcblack.BlackEscape", "dev.beijong.mcblack.FogSync"],
-    "client": ["dev.beijong.mcblack.FogClient", "dev.beijong.mcblack.DeckClient"]
+    "main": ["dev.beijong.mcblack.BlackEscape", "dev.beijong.mcblack.FogSync", "dev.beijong.mcblack.GateSync"],
+    "client": ["dev.beijong.mcblack.FogClient", "dev.beijong.mcblack.DeckClient", "dev.beijong.mcblack.GateClient"]
   },
   "mixins": ["mcblack.mixins.json"],
   "depends": {

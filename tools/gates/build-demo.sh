@@ -14,16 +14,18 @@ git archive "$base" -- build.gradle settings.gradle gradle.properties gradle gra
 cd "$work"
 pkg=dev/beijong/mcblack
 mkdir -p "src/main/java/$pkg" "src/test/java/$pkg"
-cp "$root/src/main/java/$pkg"/Gate{Scene,Show}.java "$root/tools/gates/GateDemo.java" "src/main/java/$pkg/"
-cp "$root/src/test/java/$pkg/GateSceneTest.java" "src/test/java/$pkg/"
+cp "$root/src/main/java/$pkg"/Gate{Scene,Show,Sync,Vista}.java "$root/tools/gates/GateDemo.java" "src/main/java/$pkg/"
+cp "$root/src/test/java/$pkg/"Gate{Scene,Vista}Test.java "src/test/java/$pkg/"
 # Keep the fixture independent of the flight mod's entrypoints, mixins and client classes.
 manifest=src/main/resources/fabric.mod.json
 jq '{schemaVersion,id,version,environment,depends, name:"黑雾逃生 · 巨门单人预演",
-    entrypoints:{main:["dev.beijong.mcblack.GateDemo"]}}' "$manifest" > demo.json
+    entrypoints:{main:["dev.beijong.mcblack.GateSync","dev.beijong.mcblack.GateDemo"],
+                 client:["dev.beijong.mcblack.GateClient"]}}' "$manifest" > demo.json
 mv demo.json "$manifest"
+mkdir -p "src/client/java/$pkg"
+cp "$root/src/client/java/$pkg/GateClient.java" "src/client/java/$pkg/"
 if [[ ${1:-} == capture ]]; then
     shift
-    mkdir -p "src/client/java/$pkg"
     cp "$root/tools/gates/GateCapture.java" "src/client/java/$pkg/"
     jq '.entrypoints["fabric-client-gametest"] = ["dev.beijong.mcblack.GateCapture"]' "$manifest" > capture.json
     mv capture.json "$manifest"

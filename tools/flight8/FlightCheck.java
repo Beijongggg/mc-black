@@ -18,12 +18,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class FlightCheck implements FabricClientGameTest {
+    private static final BlockPos START_DECK = new BlockPos(0, 160, 0);
+    private static final BlockPos PANEL_OFFSET = new BlockPos(-2, 0, -2);
+    private static final BlockPos PLANK_OFFSET = PANEL_OFFSET.below().west();
+
     private final List<ScriptCrew> crew = new ArrayList<>();
     private ClientGameTestContext client;
     private TestServerContext server;
     private volatile String hud = "";
     private volatile int bells;
-    private volatile float firstPitch, lastPitch;
+    private record RotorSound(float pitch, float volume) {}
+    private volatile RotorSound firstRotor, lastRotor;
     private int startTick;
     private volatile int liftTicks;
 
@@ -47,10 +52,10 @@ public final class FlightCheck implements FabricClientGameTest {
                     String name = sound.getIdentifier().getPath();
                     if (name.equals("block.bell.use")) {
                         bells++;
-                        firstPitch = lastPitch = 0;
+                        firstRotor = lastRotor = null;
                     } else if (name.equals("entity.phantom.flap")) {
-                        if (firstPitch == 0) firstPitch = sound.getPitch();
-                        lastPitch = sound.getPitch();
+                        lastRotor = new RotorSound(sound.getPitch(), sound.getVolume());
+                        if (firstRotor == null) firstRotor = lastRotor;
                     } else return;
                     log("sound " + name + " pitch=" + sound.getPitch() + " volume=" + sound.getVolume());
                 });
@@ -78,18 +83,18 @@ public final class FlightCheck implements FabricClientGameTest {
         log("PASS");
     }
 
-    // Measure the delay in simulation ticks. A software-rendered frame can take over 50 ms.
+    // Measure the two flights initiated by the local player, in simulation ticks.
     private void observeTick(MinecraftServer s) {
         crew.forEach(ScriptCrew::tickConnection);
         if (crew.size() != 6) return;
-        var pilot = s.getPlayerList().getPlayers().getFirst();
-        var input = pilot.getLastClientInput();
+        var localPlayer = s.getPlayerList().getPlayers().getFirst();
+        var input = localPlayer.getLastClientInput();
         if (input.shift()) startTick = 0;
-        if (startTick == 0 && input.jump() && pilot.getY() == 160) {
+        if (startTick == 0 && input.jump() && localPlayer.getY() == START_DECK.getY()) {
             startTick = s.getTickCount();
             liftTicks = 0;
         }
-        if (startTick != 0 && pilot.getY() > 160.1) {
+        if (startTick != 0 && localPlayer.getY() > START_DECK.getY() + .1) {
             liftTicks = s.getTickCount() - startTick + 1;
             log("jump to first lift: " + liftTicks + " ticks");
             startTick = 0;
@@ -104,7 +109,7 @@ public final class FlightCheck implements FabricClientGameTest {
                 "seven players must start within boarding range");
         server.runOnServer(s -> {
             var level = s.overworld();
-            check(level.getBlockState(new BlockPos(0, 159, 0)).is(Blocks.LODESTONE), "missing controller");
+            check(level.getBlockState(START_DECK.below()).is(Blocks.LODESTONE), "missing controller");
             check(level.getBlockEntity(new BlockPos(10, 159, 8)) instanceof ChestBlockEntity chest
                     && !chest.isEmpty(), "missing optional supplies");
             for (var player : s.getPlayerList().getPlayers()) {
@@ -119,8 +124,8 @@ public final class FlightCheck implements FabricClientGameTest {
 
     private void editAndAssemble() {
         // Aim from the first player's spawn point and use the supplied tools.
-        var panel = new BlockPos(-2, 160, -2);
-        var addition = panel.below().west();
+        var panel = START_DECK.offset(PANEL_OFFSET);
+        var addition = START_DECK.offset(PLANK_OFFSET);
         var input = client.getInput();
         input.lookAt(panel);
         client.waitTicks(3);
@@ -145,7 +150,7 @@ public final class FlightCheck implements FabricClientGameTest {
         command("assemble");
         client.waitTicks(8);
         check(client.computeOnClient(mc -> mc.level.getBlockState(addition).isAir()
-                && mc.level.getBlockState(new BlockPos(0, 159, 0)).isAir()), "assembly left blocks behind");
+                && mc.level.getBlockState(START_DECK.below()).isAir()), "assembly left blocks behind");
     }
 
     private void flyWithFive() {
@@ -158,14 +163,12 @@ public final class FlightCheck implements FabricClientGameTest {
         var waiting = positions("five-boarded").subList(5, 7);
         check(waiting.stream().allMatch(p -> p.y == 159), "two should still be on the pad");
         var input = client.getInput();
-        input.holdKeyFor(o -> o.keyJump, 79);
-        client.waitTicks(10);
+        takeOff(1);
         var lifted = positions("five-airborne");
         capture("five");
         check(lifted.subList(0, 5).stream().allMatch(p -> p.y > 163)
                 && lifted.subList(5, 7).equals(waiting), "first flight must leave two behind");
         check(hud.contains("5/7") && hud.contains("还差2人"), "wrong headcount: " + hud);
-        checkStartup(1);
         server.runOnServer(s -> crew.get(5).command(s, "board"));
         client.waitTicks(8);
         check(hud.contains("5/7") && positions("attempt-from-ground").subList(5, 7).equals(waiting),
@@ -175,10 +178,24 @@ public final class FlightCheck implements FabricClientGameTest {
         check(hud.contains("怠速"), "did not return to pad");
     }
 
-    private void checkStartup(int starts) {
+    private void takeOff(int starts) {
+        var input = client.getInput();
+        input.holdKey(o -> o.keyJump);
+        try {
+            client.waitTicks(53);
+            check(bells == starts, "missing or repeated launch bell");
+            var first = firstRotor;
+            var latest = lastRotor;
+            check(positions("before-lift").getFirst().y <= START_DECK.getY() + .1, "lifted too soon");
+            log("pre-lift rotor " + first + " to " + latest);
+            check(first != null && latest != null && first.volume > 0 && latest.volume > first.volume
+                    && latest.pitch > first.pitch + .4f, "rotor did not accelerate and grow louder before lift");
+            client.waitTicks(26);
+        } finally {
+            input.releaseKey(o -> o.keyJump);
+        }
+        client.waitTicks(8);
         check(Math.abs(liftTicks - 60) <= 1, "wrong takeoff delay: " + liftTicks);
-        check(bells == starts, "missing or repeated launch bell");
-        check(firstPitch > 0 && lastPitch > firstPitch + .4f, "rotor pitch did not rise");
     }
 
     // Exchange places with one of the two waiting players and watch the next flight from outside.
@@ -237,19 +254,13 @@ public final class FlightCheck implements FabricClientGameTest {
         check(hud.contains("怠速") && positions("aborted").stream().allMatch(p -> Math.abs(p.y - 160) < .1),
                 "abort should keep seven on the ground");
 
-        input.holdKey(o -> o.keyJump);
-        client.waitTicks(53);
-        check(positions("before-lift").getFirst().y <= 160.1, "lifted too soon");
-        client.waitTicks(26);
-        input.releaseKey(o -> o.keyJump);
-        client.waitTicks(8);
+        takeOff(4);
         var airborne = positions("seven-airborne");
         capture("seven");
         double height = airborne.getFirst().y;
         check(height > 163 && airborne.stream().allMatch(p -> Math.abs(p.y - height) < .1),
                 "not all seven left together");
         check(hud.contains("飞行") && hud.contains("7/7"), "incorrect airborne readout");
-        checkStartup(4);
         check(client.computeOnClient(mc -> mc.level.players().size() == 7
                 && mc.level.players().stream().allMatch(p -> Math.abs(p.getY() - height) < .25)),
                 "pilot client lost crew");
@@ -303,9 +314,9 @@ public final class FlightCheck implements FabricClientGameTest {
         server.runOnServer(s -> {
             var level = s.overworld();
             check(level.getBlockState(deck.below()).is(Blocks.LODESTONE), "missing controller after flight");
-            check(level.getBlockState(deck.offset(-3, -1, -2)).is(Blocks.OAK_PLANKS), "lost added plank");
-            check(level.getBlockState(deck.offset(-2, 0, -2)).isAir(), "removed panel reappeared");
-            check(level.getBlockState(new BlockPos(0, 158, 0)).is(Blocks.CONCRETE.gray()),
+            check(level.getBlockState(deck.offset(PLANK_OFFSET)).is(Blocks.OAK_PLANKS), "lost added plank");
+            check(level.getBlockState(deck.offset(PANEL_OFFSET)).isAir(), "removed panel reappeared");
+            check(level.getBlockState(START_DECK.below(2)).is(Blocks.CONCRETE.gray()),
                     "took the helipad with us");
         });
         capture("exit");

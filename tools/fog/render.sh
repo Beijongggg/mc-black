@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."
 out="${1:-build/rehearsal/black-tide.mp4}"
 mkdir -p build/rehearsal/classes "$(dirname "$out")"
 javac -encoding UTF-8 -d build/rehearsal/classes \
-  src/main/java/dev/beijong/mcblack/{Airframe,BlackTide,FogField,FogMesh}.java tools/fog/*.java
+  src/main/java/dev/beijong/mcblack/{Airframe,Flight,BlackTide,FogField,FogMesh}.java tools/fog/*.java
 java -Xmx512m -XX:ActiveProcessorCount=3 -Djava.awt.headless=true \
   -cp build/rehearsal/classes dev.beijong.mcblack.Film |
   ffmpeg -v error -y -f rawvideo -pixel_format rgb24 -video_size 1440x810 -framerate 20 -i - \

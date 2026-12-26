@@ -36,6 +36,10 @@ public final class Preview {
         return new V(x, y, z).bank(bank).add(new V(0, height, 0));
     }
 
+    private V eye(Flight.Point seat) {
+        return world(seat.x(), seat.y() + 1.62, seat.z());
+    }
+
     static int material(String block) {
         return switch (block) {
             case "red_concrete" -> 0xc93332;
@@ -221,11 +225,11 @@ public final class Preview {
         else if (t < 10.7)
             view.look(new V(-13, height + 3, 2.75), new V(-1.8, height + .3, -.5), 40);
         else if (t < 13)
-            view.look(world(-2, 1.62, 2), target(t), 70);
+            view.look(eye(Flight.COPILOT_SEAT), target(t), 70);
         else if (t < 15)
             view.look(world(-2.5, 1.62, .45), new V(-5, .2, 0), 65);
         else
-            view.look(world(1, 1.62, 2), new V(0, height - 6, 45), 70);
+            view.look(eye(Flight.PILOT_SEAT), new V(0, height - 6, 45), 70);
         helipad();
         double shadowX = height * .32;
         view.shadow(shadowX - 2.5, -3.6, 5.25, 7.2, .46 - height * .019);
