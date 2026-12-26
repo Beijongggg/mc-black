@@ -145,7 +145,8 @@ public final class Sortie implements Flight.Airspace {
         if (blocks.isEmpty()) return "待装配。空手右键磁石或 /black assemble。";
         String phase = flight.fuelHeat() == 0 ? (flight.airborne() ? "下沉" : "停机")
                 : flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
-        return Instruments.hud(flight.fuelPercent(), flight.aboard(), flight.bearing(0.5, 700.5), phase);
+        return Instruments.hud(flight.fuelPercent(), flight.aboard(), flight.bearing(0.5, 700.5), phase)
+                + (level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? Supplies.markers(flight) : "");
     }
 
     void tick() {
