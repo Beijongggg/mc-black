@@ -12,6 +12,7 @@ import org.joml.Quaternionf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -49,6 +50,30 @@ public final class Sortie implements Flight.Airspace {
         if (welcomed.size() < 7 && !player.isSpectator() && welcomed.add(player.getUUID())) {
             Helipad.welcome(level.getServer().overworld(), player, welcomed.size() - 1);
         }
+    }
+
+    // Ask vanilla to replace the dead player only after normal death drops and world ticking.
+    private void respawnCrew() {
+        var players = level.getServer().getPlayerList();
+        for (var id : welcomed) {
+            var player = players.getPlayer(id);
+            if (player != null && player.getHealth() <= 0 && !player.isSpectator()) {
+                player.getInventory().dropAll(); // also drop anything retained by keepInventory
+                player.connection.handleClientCommand(new ServerboundClientCommandPacket(
+                        ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+            }
+        }
+    }
+
+    void rejoin(ServerPlayer player) {
+        var id = player.getUUID();
+        if (!welcomed.contains(id) || player.isSpectator()) return;
+        remove(id);
+        pursuit.revive(id);
+        boolean aboard = !blocks.isEmpty() && flight.board(id, Flight.Role.CABIN);
+        var feet = aboard ? flight.passenger(id) : flight.world(1, 0, 0);
+        player.teleportTo(level, feet.x(), feet.y(), feet.z(), Set.of(), (float) flight.yaw(), 0, true);
+        if (aboard) DeckSync.stand(player, feet, deck);
     }
 
     public Flight flight() { return flight; }
@@ -215,6 +240,7 @@ public final class Sortie implements Flight.Airspace {
 
     void tick() {
         pursuit.tick(this, null);
+        respawnCrew();
         if (blocks.isEmpty()) return;
         for (UUID id : List.copyOf(flight.crew().keySet())) {
             var player = player(id);

@@ -3,6 +3,7 @@ package dev.beijong.mcblack;
 import java.util.function.BiFunction;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -67,6 +68,9 @@ public final class BlackEscape implements ModInitializer {
                 return InteractionResult.SUCCESS_SERVER;
             }
             return InteractionResult.PASS;
+        });
+        ServerPlayerEvents.AFTER_RESPAWN.register((old, player, alive) -> {
+            if (current != null && !alive) current.rejoin(player);
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (current != null) current.welcome(handler.getPlayer());
