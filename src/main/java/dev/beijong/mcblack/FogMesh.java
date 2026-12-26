@@ -104,27 +104,29 @@ public final class FogMesh {
         double ux = horizontal > 1e-6 ? dz / horizontal : 1;
         double uz = horizontal > 1e-6 ? -dx / horizontal : 0;
         double range = BlackTide.Beam.RANGE;
-        double projection = range;
-        var center = scene.trace(lamp, lamp.x()+dx*range, lamp.y()+dy*range, lamp.z()+dz*range);
-        if (center != null) projection = Math.max(2, (center.x()-lamp.x())*dx
-                + (center.y()-lamp.y())*dy + (center.z()-lamp.z())*dz);
-        double spread = BlackTide.Beam.radius(projection) / projection;
-        double[] rings = {0, .21, .42, .6, .75, .84, .9, .95, .98, 1.02};
-        var previous = new Ray[rings.length];
+        // The beam has a finite initial radius. Sample the far disk and then the
+        // lateral surface back toward the lamp. Each extra ray ends at its own
+        // depth's rim, so it can hit a nearby ledge but cannot light a distant floor.
+        double[] disk = {0, .21, .42, .6, .75, .84, .9, .95, .98, 1};
+        // Shorten the spacing near the bulb where the angular span changes fastest.
+        int bands = 20;
+        var previous = new Ray[disk.length + bands];
         Vertex end = null;
         for (int i = 0; i <= 40; i++) {
             double angle = i * Math.PI / 20;
-            double a = Math.cos(angle) * spread, b = Math.sin(angle) * spread;
+            double a = Math.cos(angle), b = Math.sin(angle);
             double rx = ux*a + dy*uz*b, ry = (dz*ux-dx*uz)*b, rz = uz*a - dy*ux*b;
-            var row = new Ray[rings.length];
-            for (int j = 0; j < rings.length; j++) {
-                double r = rings[j];
-                double x = lamp.x() + (dx + rx*r)*range;
-                double y = lamp.y() + (dy + ry*r)*range;
-                double z = lamp.z() + (dz + rz*r)*range;
+            var row = new Ray[previous.length];
+            for (int j = 0; j < row.length; j++) {
+                double t = Math.min(1, (row.length - 1.0 - j) / bands);
+                double depth = range * t * t * t;
+                double r = BlackTide.Beam.radius(depth) * (j < disk.length ? disk[j] : 1);
+                double x = lamp.x() + dx*depth + rx*r;
+                double y = lamp.y() + dy*depth + ry*r;
+                double z = lamp.z() + dz*depth + rz*r;
                 var ray = row[j] = project(lamp, x, y, z);
                 if (i > 0 && j > 0) patch(lamp, previous[j-1], previous[j], ray, row[j-1], 1);
-                if (j == rings.length - 1) {
+                if (j == disk.length - 1) {
                     var stop = ray.spot() == null ? pull(lamp, x, y, z, 0) : ray.spot();
                     if (end != null) shaft(lamp, end, stop, angle);
                     end = stop;

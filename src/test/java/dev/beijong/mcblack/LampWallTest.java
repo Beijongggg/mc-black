@@ -5,6 +5,30 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LampWallTest {
+    @Test void lightReachesTheHighLedgeBesideTheAxisWithoutOvershootingOnTheStreet() {
+        var lamp = new BlackTide.Beam(.5,20,.5,0,-1,0);
+        var field = new FogField();
+        field.receive(new BlackTide(10,20,2), lamp);
+        BlackTide.Scene street = (source,x,y,z) -> {
+            if (y > 16) return null;
+            double t = 4 / (20-y);
+            double wx = .5 + (x-.5)*t, wz = .5 + (z-.5)*t;
+            if (wx >= 2 && wx <= 3 && wz >= 0 && wz <= 1)
+                return new BlackTide.Hit(wx,16,wz);
+            if (y > 0) return null;
+            t = 20 / (20-y);
+            return new BlackTide.Hit(.5+(x-.5)*t, 0, .5+(z-.5)*t);
+        };
+        var patches = FogMesh.capture(field, street, .5,20,.5).stream()
+                .filter(q -> (q.a().argb() >> 16 & 255) > 220 && q.a().alpha() > 40).toList();
+        for (double x : new double[]{2.25, 2.5}) {
+            assertTrue(lamp.lit(street, x,16.01,.5));
+            assertTrue(patches.stream().anyMatch(q -> Math.abs(q.a().y()-16) < .02
+                    && contains(q,x,.5,true)), "unlit ledge at x=" + x);
+        }
+        assertTrue(patches.stream().anyMatch(q -> q.a().y() < .04 && contains(q,-5,.5,true)));
+        assertFalse(patches.stream().anyMatch(q -> q.a().y() < .04 && contains(q,-5.5,.5,true)));
+    }
     @Test void beamReachesTheLipOfTheBrickWallWithoutFillingItsShadow() {
         // Same street as the client fixture, with pavement at y=0.
         var lamp = new BlackTide.Beam(.5,14,-11.5,0,-14,12);
