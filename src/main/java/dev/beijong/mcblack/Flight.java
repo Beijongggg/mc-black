@@ -77,6 +77,10 @@ public final class Flight {
         restart(5 + (int) Math.ceil(distance / 13 + descent / 5));
     }
 
+    public boolean stranded(boolean inFog, boolean usableFuel) {
+        return heat == 0 && inFog && !usableFuel;
+    }
+
     public boolean refuel(int burnTicks) {
         if (burnTicks <= 0 || heat == CAPACITY) return false;
         heat = (int) Math.min(CAPACITY, heat + burnTicks * 10L);

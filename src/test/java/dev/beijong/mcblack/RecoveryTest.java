@@ -6,6 +6,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RecoveryTest {
+    @Test void retreatRequiresBothFogAndEmptyTankAndNoUsableResources() {
+        var flight = new Flight();
+        assertFalse(flight.stranded(true, false));
+        flight.restart(0);
+        assertFalse(flight.stranded(false, false));
+        assertFalse(flight.stranded(true, true));
+        assertTrue(flight.stranded(true, false));
+    }
+
     @Test void flyFromPadToNearestYardOnRestartFuelOnly() {
         var flight = new Flight();
         var pilot = UUID.randomUUID();

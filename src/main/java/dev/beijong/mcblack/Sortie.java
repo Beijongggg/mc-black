@@ -31,6 +31,7 @@ public final class Sortie implements Flight.Airspace {
     final GatePassage gates = new GatePassage();
     final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     final RopeLadder ladder = new RopeLadder(flight, (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
+    private final Recovery recovery = new Recovery(this);
     final Rescue rescue = new Rescue(this);
     private final Assembly assembly = new Assembly();
     final Map<BlockPos, SimpleContainer> cargo = assembly.cargo;
@@ -276,6 +277,7 @@ public final class Sortie implements Flight.Airspace {
         }
         if (ticks++ % 5 == 0 || flight.signal()) updateHud();
         sound();
+        recovery.tick(welcomed);
     }
 
     private void walk(ServerPlayer passenger) {
