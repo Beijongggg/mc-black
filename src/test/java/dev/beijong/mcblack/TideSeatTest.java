@@ -20,10 +20,7 @@ class TideSeatTest {
             double x = (1-t)*eyeX + t*(-2.6);
             double y = (1-t)*1.62 + t*(-14);
             double z = (1-t)*eyeZ;
-            for (var block : Airframe.parts()) {
-                if (Math.abs(block.x()-x) <= .5 && Math.abs(block.z()-z) <= .5
-                        && block.y() <= y && y <= block.y()+1) return false;
-            }
+            if (AirframeCells.occupied(x, y, z)) return false;
         }
         return true;
     }

@@ -172,6 +172,8 @@ final class Street implements BlackTide.Scene {
                 case "white_concrete" -> 0xe7eddf;
                 case "yellow_concrete" -> 0xffc330;
                 case "black_concrete" -> 0x242835;
+                case "barrel" -> 0x916135;
+                case "crafting_table" -> 0xd58b48;
                 case "sea_lantern" -> 0xb5f9fc;
                 case "iron_block" -> 0x9caabc;
                 default -> 0x485264;

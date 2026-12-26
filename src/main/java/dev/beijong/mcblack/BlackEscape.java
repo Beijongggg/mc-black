@@ -53,6 +53,7 @@ public final class BlackEscape implements ModInitializer {
             register(root, "leave", Sortie::leave);
             register(root, "ladder", (s, p) -> s.rescue.handle(p, true));
             register(root, "haul", (s, p) -> s.rescue.handle(p, false));
+            register(root, "fuel", Fuel::feed);
             register(root, "place", (s, p) -> s.deck.place(p));
             register(root, "cut", (s, p) -> s.deck.cut(p));
             register(root, "use", (s, p) -> s.deck.use(p));
