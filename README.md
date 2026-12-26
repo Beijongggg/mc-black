@@ -9,6 +9,7 @@
 | 要查什么 | 入口 |
 | --- | --- |
 | 本机装了什么、如何复查、哪些还没跑过 | [环境交接](docs/research/environment.md) |
+| 七个位置各自能做什么决定，如何从一趟录制中分辨 | [玩家视角与合作研究](docs/research/players.md) |
 | 飞行、移动方块、绳梯和整机过门 | [同版模组与跨版先例](docs/research/flight.md) |
 | 黑雾、灯光、尸潮、地脉异变 | [视觉效果与玩法边界](docs/research/fog.md) |
 | 机体、旋翼、贴图、音效、补给点和巨门建筑 | [美术与声音](docs/research/art.md) · [场景与资料总览](docs/research/README.md) |
