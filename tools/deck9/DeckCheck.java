@@ -7,6 +7,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -26,7 +29,20 @@ public final class DeckCheck implements FabricClientGameTest {
             server.runOnServer(s -> pilot = ScriptCrew.join(s, 1));
             try {
                 command("start");
+                BlockPos barrel = new BlockPos(-1, 160, -3);
+                server.runOnServer(s -> {
+                    var level = s.overworld();
+                    check(level.getBlockState(barrel).is(Blocks.BARREL), "missing cargo barrel");
+                    ((Container) level.getBlockEntity(barrel)).setItem(4, new ItemStack(Items.COAL, 11));
+                });
                 command("assemble");
+                command("disassemble");
+                server.runOnServer(s -> {
+                    var contents = (Container) s.overworld().getBlockEntity(barrel);
+                    check(contents != null && contents.getItem(4).getCount() == 11, "cargo lost during assembly");
+                });
+                command("assemble");
+                check(client.computeOnClient(mc -> mc.level.getBlockState(barrel).isAir()), "barrel left on ground");
                 command("board");
                 server.runOnServer(s -> {
                     pilot.command(s, "pilot");

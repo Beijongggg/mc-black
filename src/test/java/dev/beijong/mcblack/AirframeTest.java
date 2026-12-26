@@ -27,6 +27,13 @@ final class AirframeTest {
         }
     }
 
+    @Test void publicStorageAndCraftingAreRealBlocksAccessibleFromTheCabin() {
+        assertTrue(Airframe.parts().contains(new Airframe.Part("barrel", -1, 0, -3)));
+        assertTrue(Airframe.parts().contains(new Airframe.Part("crafting_table", 1, 0, -3)));
+        assertFalse(occupied(-1, .5, -2));
+        assertFalse(occupied(1, .5, -2));
+    }
+
     @Test void threePlanksBesideTheDoorJoinButAnUnattachedPlankStaysBehind() {
         var built = new HashSet<BlockPos>();
         for (var p : Airframe.parts()) built.add(new BlockPos(p.x(), p.y(), p.z()));
