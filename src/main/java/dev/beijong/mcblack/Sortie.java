@@ -37,6 +37,7 @@ public final class Sortie implements Flight.Airspace {
     Sortie(ServerLevel level) {
         this.level = level;
         Helipad.build(level, assembly.placed);
+        Supplies.build(level);
     }
 
     void welcome(ServerPlayer player) {
@@ -156,8 +157,10 @@ public final class Sortie implements Flight.Airspace {
 
     String status() {
         if (blocks.isEmpty()) return "待装配。空手右键磁石或 /black assemble。";
-        String phase = flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
-        return Instruments.hud(flight.fuelPercent(), flight.aboard(), flight.bearing(0.5, 700.5), phase);
+        String phase = flight.fuelHeat() == 0 ? (flight.airborne() ? "下沉" : "停机")
+                : flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
+        return Instruments.hud(flight.fuelPercent(), flight.aboard(), flight.bearing(0.5, 700.5), phase)
+                + (level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? Supplies.markers(flight) : "");
     }
 
     void tick() {
@@ -166,6 +169,15 @@ public final class Sortie implements Flight.Airspace {
         for (UUID id : List.copyOf(flight.crew().keySet())) {
             var player = player(id);
             if (player == null || !player.isAlive() || player.isSpectator()) remove(id);
+        }
+        if (!flight.airborne()) {
+            for (var player : level.players()) {
+                if (player.isPassenger() || !nearby(player)) continue;
+                Input keys = player.getLastClientInput();
+                flight.enterDoor(player.getUUID(), new Flight.Point(player.getX(), player.getY(), player.getZ()),
+                        player.getYRot(), axis(keys.forward(), keys.backward()), axis(keys.left(), keys.right()),
+                        (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
+            }
         }
         var pilot = player(flight.pilot());
         Input input = pilot == null ? Input.EMPTY : pilot.getLastClientInput();
@@ -202,6 +214,11 @@ public final class Sortie implements Flight.Airspace {
 
     private void sound() {
         var p = flight.position();
+        if (flight.lowFuelSignal()) {
+            level.playSound(null, p.x(), p.y(), p.z(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 2, 1.6f);
+            for (UUID id : flight.crew().keySet())
+                player(id).sendSystemMessage(Component.literal("§c余油 20%！手持燃料输入 /black fuel。"));
+        }
         if (flight.signal()) {
             level.playSound(null, p.x(), p.y(), p.z(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 2, 1.4f);
             for (var player : level.players()) {
@@ -210,7 +227,7 @@ public final class Sortie implements Flight.Airspace {
             }
         }
         float speed = (float) flight.rotor();
-        if (ticks % Math.max(3, Math.round(13 - 10 * speed)) == 0) {
+        if (speed > 0 && ticks % Math.max(3, Math.round(13 - 10 * speed)) == 0) {
             level.playSound(null, p.x(), p.y() + 4, p.z(), SoundEvents.PHANTOM_FLAP, SoundSource.PLAYERS,
                     0.15f + 0.55f * speed, 0.65f + speed);
         }
