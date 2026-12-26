@@ -2,6 +2,10 @@ package dev.beijong.mcblack;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 final class Supplies {
     private record Stop(SupplySite.Kind kind, BlockPos ground) {}
@@ -9,6 +13,24 @@ final class Supplies {
             new Stop(SupplySite.Kind.YARD, new YardQuake(false).center()),
             new Stop(SupplySite.Kind.YARD, new YardQuake(true).center()),
             new Stop(SupplySite.Kind.ROOF, new BlockPos(-19, 154, 535)));
+
+    /** Only on the first start, so a revisit cannot restore looted cargo or mined blocks. */
+    static void build(ServerLevel level) {
+        for (var stop : ROUTE) stock(level, SupplySite.build(level, stop.kind, stop.ground));
+    }
+
+    static void stock(ServerLevel level, BlockPos position) {
+        if (!(level.getBlockEntity(position) instanceof ChestBlockEntity chest))
+            throw new IllegalStateException("Supply chest missing at " + position);
+        chest.setItem(0, new ItemStack(Items.COAL, 8));
+        chest.setItem(1, new ItemStack(Items.COOKED_BEEF, 16));
+        chest.setItem(2, new ItemStack(Items.OAK_PLANKS, 32));
+        chest.setItem(3, new ItemStack(Items.IRON_PICKAXE));
+        chest.setItem(4, new ItemStack(Items.IRON_SWORD));
+        chest.setItem(5, new ItemStack(Items.BOW));
+        chest.setItem(6, new ItemStack(Items.ARROW, 48));
+        chest.setItem(7, new ItemStack(Items.IRON_CHESTPLATE));
+    }
 
     static String markers(Flight flight) {
         var position = flight.position();

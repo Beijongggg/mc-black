@@ -37,6 +37,7 @@ public final class Sortie implements Flight.Airspace {
     Sortie(ServerLevel level) {
         this.level = level;
         Helipad.build(level, assembly.placed);
+        Supplies.build(level);
     }
 
     void welcome(ServerPlayer player) {
