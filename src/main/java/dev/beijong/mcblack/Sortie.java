@@ -24,6 +24,7 @@ public final class Sortie implements Flight.Airspace {
     ServerLevel level;
     final Flight flight = new Flight();
     final Deck deck = new Deck(this);
+    final Pursuit pursuit = new Pursuit();
     final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     private final Assembly assembly = new Assembly();
     final Map<BlockPos, SimpleContainer> cargo = assembly.cargo;
@@ -147,6 +148,7 @@ public final class Sortie implements Flight.Airspace {
     }
 
     void tick() {
+        pursuit.tick(this, null);
         if (blocks.isEmpty()) return;
         for (UUID id : List.copyOf(flight.crew().keySet())) {
             var player = player(id);
@@ -231,6 +233,7 @@ public final class Sortie implements Flight.Airspace {
     }
 
     void close() {
+        pursuit.reset();
         List.copyOf(seats.keySet()).forEach(this::remove);
         clearProjections();
     }
