@@ -15,6 +15,8 @@ import net.minecraft.world.phys.AABB;
 /** Accelerate only the pursuit clock. Vanilla AI and all actual hits run on the integrated server. */
 public final class TideCheck implements FabricClientGameTest {
     private final Pursuit pursuit = new Pursuit();
+    private volatile int warnings;
+    private volatile int breaths;
     private static final BlockPos YARD = new BlockPos(0,124,190);
     private static final BlockPos HILL = new BlockPos(8,139,420);
     private static final Flight.Point DECK = new Flight.Point(.5, 139, 190.5);
@@ -38,6 +40,12 @@ public final class TideCheck implements FabricClientGameTest {
         try (var world = client.worldBuilder().adjustSettings(w -> w.setAllowCommands(true)).create()) {
             var server = world.getServer();
             world.getConnection().waitForChunksDownload();
+            client.runOnClient(mc -> mc.getSoundManager().addListener((sound,event,radius,relative) -> {
+                switch (sound.getIdentifier().getPath()) {
+                    case "entity.warden.dig" -> warnings++;
+                    case "entity.player.breath" -> breaths++;
+                }
+            }));
             server.runOnServer(s -> {
                 s.setDifficulty(Difficulty.NORMAL, true);
                 s.overworld().players().getFirst().setGameMode(GameType.SPECTATOR);
@@ -50,12 +58,22 @@ public final class TideCheck implements FabricClientGameTest {
                     var level = s.overworld();
                     move(level, yard.getX() + (rising ? -9 : 8), yard.getY()+21, yard.getZ()-15, 46);
                     SupplySite.build(level, SupplySite.Kind.YARD, yard);
+                });
+                for (int i=0; i<50; i++) {
+                    client.waitTicks(3);
+                    if (client.computeOnClient(mc -> mc.level.getBlockState(yard).is(Blocks.CONCRETE.white()))) break;
+                }
+                check(client.computeOnClient(mc -> mc.level.getBlockState(yard).is(Blocks.CONCRETE.white())),
+                        label+" yard visible on client");
+                world.getConnection().waitForChunksRender();
+                server.runOnServer(s -> {
+                    var level = s.overworld();
                     for (int i=0; i<40; i++) pursuit.tick(level, point, true, null);
                     check(!level.getBlockState(yard.offset(11,0,0)).isAir() &&
                             level.getBlockState(yard.offset(-8,1,9)).is(Blocks.OAK_LOG), label+" warning intact");
                 });
-                world.getConnection().waitForChunksRender();
                 shot(client, label+"-before");
+                check(warnings >= (rising ? 1 : 2), label+" warning sound before movement");
                 server.runOnServer(s -> {
                     var level = s.overworld();
                     for (int i=0; i<30; i++) pursuit.tick(level, point, true, null);
@@ -64,6 +82,14 @@ public final class TideCheck implements FabricClientGameTest {
                             : level.getBlockState(yard.offset(11,-10,0)).isAir(), label+" terrain changed");
                 });
                 shot(client,label+"-after");
+            }
+            for (int seconds : new int[]{76, 85, 106}) {
+                server.runOnServer(s -> {
+                    pursuit.reset();
+                    for (int i=1; i<seconds*20; i++) pursuit.advance(Chase.OVERWORLD,true);
+                    pursuit.tick(s.overworld(), DECK, true, null);
+                });
+                shot(client,"tide-"+seconds);
             }
             server.runOnServer(s -> {
                 var level = s.overworld();
@@ -75,6 +101,7 @@ public final class TideCheck implements FabricClientGameTest {
                 for (int i=0; i<120; i++) pursuit.tick(level, DECK, true, LIGHT);
                 var zombies = level.getEntitiesOfClass(Zombie.class, new AABB(YARD).inflate(34));
                 check(zombies.size() >= 20 && zombies.size() <= 32, "zombies=" + zombies.size());
+                System.out.println("[tide13] spawns " + zombies.stream().map(z -> z.blockPosition().toShortString()).distinct().toList());
                 check(zombies.stream().anyMatch(z -> z.getZ()<165)
                     && zombies.stream().anyMatch(z -> z.getZ()>200 && z.getX()< -8), "ridge and corner");
                 check(player.getHealth()==20, "lit hp=20");
@@ -111,6 +138,8 @@ public final class TideCheck implements FabricClientGameTest {
                 check(!p.isAlive(),"160 ticks dead");
                 pursuit.reset();
             });
+            client.waitTicks(6);
+            check(breaths > 0, "received breath sounds=" + breaths);
             System.out.println("[tide13] PASS");
         }
     }
