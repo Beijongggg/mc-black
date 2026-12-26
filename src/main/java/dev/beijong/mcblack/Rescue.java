@@ -76,6 +76,7 @@ final class Rescue {
                 DeckSync.stand(p, feet, sortie.deck);
             } else {
                 DeckSync.send(p, null);
+                p.sendOverlayMessage(Component.empty());
                 p.teleportTo(feet.x(), feet.y(), feet.z());
             }
         }

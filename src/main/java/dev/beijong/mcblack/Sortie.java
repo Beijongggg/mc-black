@@ -177,11 +177,11 @@ public final class Sortie implements Flight.Airspace {
     }
 
     void remove(UUID id) {
-        ladder.release(id);
-        if (flight.crew().containsKey(id)) {
+        if (flight.crew().containsKey(id) || climbing(id)) {
             var departing = player(id);
             if (departing != null) departing.sendOverlayMessage(Component.literal(""));
         }
+        ladder.release(id);
         flight.remove(id);
         DeckSync.send(player(id), null);
         unseat(id);
@@ -249,7 +249,10 @@ public final class Sortie implements Flight.Airspace {
 
     private void updateHud() {
         var text = Component.literal(status());
-        for (UUID id : flight.crew().keySet()) {
+        // Climbers still need the current count, but are not aboard for gate checks.
+        var viewers = new HashSet<>(flight.crew().keySet());
+        viewers.addAll(ladder.hangers());
+        for (UUID id : viewers) {
             var passenger = player(id);
             if (passenger != null) passenger.sendOverlayMessage(text);
         }
