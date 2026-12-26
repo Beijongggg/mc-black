@@ -1,0 +1,52 @@
+path	license	source	file_or_member	sha256
+source/tandem-rotor-helicopter.lod2.glb	CC0-1.0	https://tevy.dev/models/tandem-rotor-helicopter/v1/lod2.glb	tandem-rotor-helicopter.lod2.glb	782850b59ff1646bafa98f934b2c6de9aeacde929f6e3057ee450f75e523d97b
+model/tandem-rotor-helicopter.glb	CC0-1.0	https://tevy.dev/models/tandem-rotor-helicopter	tandem-rotor-helicopter.glb	9d402847fafb44b0d1c989c607f13558d75ca88588fd4c1f996e087d870d9687
+source/utility-helicopter.lod2.glb	CC0-1.0	https://tevy.dev/models/utility-helicopter/v1/lod2.glb	utility-helicopter.lod2.glb	73e5305a28b09db9d2b3dba72b4c2a85fad6eacfa5d469451416f034d22c6e68
+model/utility-helicopter.glb	CC0-1.0	https://tevy.dev/models/utility-helicopter	utility-helicopter.glb	1a2247d52fd50e379c0a3ed6b6aa173c36d1c99584998b8ded2ce6a79ee1dbea
+source/light-helicopter.lod2.glb	CC0-1.0	https://tevy.dev/models/light-helicopter/v1/lod2.glb	lod2.glb	54fbab28e99c91bb080a0fcb56d16cc1392231ea8296ae863b7984c2f5b4c2f2
+model/light-helicopter.glb	CC0-1.0	https://tevy.dev/models/light-helicopter	light-helicopter.glb	25c2f33ee884ab3bf25451ac8031a782862b0f797bd8a9d19209a6f3fb74acdc
+model/helicopter.glb	CC0-1.0	https://pixor.art/library/vehicles/helicopter/	pixor-library-helicopter/model/helicopter.glb	1aa378b2432343bad7a5df7141fa0304e7e460550082873c4570594dbd3066ec
+pixor/helicopter.blend	CC0-1.0	https://pixor.art/library/vehicles/helicopter/	pixor-library-helicopter/model/helicopter.blend	c80d86d39c2f2a4f365858899ee4df1c3c538dec1f2b24b6180338514945c816
+pixor/LICENSE.txt	CC0-1.0	https://pixor.art/library/vehicles/helicopter/	pixor-library-helicopter/LICENSE.txt	2148594cd7add3aa1e8c2bf4131b3945c8f6e10df5945ea1565352aa5871a28a
+pixor/helicopter-48px-8-sides.png	CC0-1.0	https://pixor.art/library/vehicles/helicopter/	pixor-library-helicopter/sprites/selout/helicopter-48px-8-sides.png	26f000afdc06a2aa3da94f8e757840a4b1f364f8a76bfb10219b957ea3ba018d
+fx/cone_e_noise.png	CC0-1.0	https://opengameart.org/content/light-masks	Transparent/cone_e_noise.png	93ac1cee461c2c1121ff2cef79e9c64dc0c18fcfbaf30532764556a1a8c6ce1a
+fx/cone_b_noise.png	CC0-1.0	https://opengameart.org/content/light-masks	Transparent/cone_b_noise.png	7a06c2d11c2a0b245e20ba7275412ef6f2a981febf48655cb895d24cc2b2ad2c
+fx/cone_composed_e.png	CC0-1.0	https://opengameart.org/content/light-masks	Transparent/cone_composed_e.png	1b72203819071dadf8eb5d5d119bac990e09b64da81558e0a16b04c5f5fb259b
+fx/circle_b_noise.png	CC0-1.0	https://opengameart.org/content/light-masks	Transparent/circle_b_noise.png	7844ea3117dc569a16e7e9788d5e012e831afa45fc3cb1ef4a07ece324d2e3d8
+fx/ring_a_streaks.png	CC0-1.0	https://opengameart.org/content/light-masks	Transparent/ring_a_streaks.png	aa18852b304195253d51e0d591b17068021fcbbf885a43e329aa26b842175adc
+fx/blackSmoke08.png	CC0-1.0	https://opengameart.org/content/smoke-particle-assets	PNG/Black smoke/blackSmoke08.png	212a40aa1d241e1c6f2cb25cd138d16448bbb84538d8c9409e48a1705407b437
+fx/blackSmoke18.png	CC0-1.0	https://opengameart.org/content/smoke-particle-assets	PNG/Black smoke/blackSmoke18.png	89bfc34966d0c653232ed5416ee932786a8ae124307156a871e1ef7b371e2711
+fx/smoke_01.png	CC0-1.0	https://opengameart.org/content/particle-pack-80-sprites	PNG/smoke_01.png	288b7a29b659030fe7da333159c641e2325e41e704c05b8c6db1531b59c09897
+fx/light_01.png	CC0-1.0	https://opengameart.org/content/particle-pack-80-sprites	PNG/light_01.png	c9e0e947892b87cb71e110e60d85798810142b11aed154542c50b17dc93033b0
+fx/twirl_01.png	CC0-1.0	https://opengameart.org/content/particle-pack-80-sprites	PNG/twirl_01.png	18137131f93a9f97dbe9ba6f405a6c89236759875635c97be8c4859617a6a5f7
+fx/magic_01.png	CC0-1.0	https://opengameart.org/content/particle-pack-80-sprites	PNG/magic_01.png	ba25d57c52ba4bfe83953acac9ef697135ecdf75aa27b75811380f9771070c36
+fx/dirt_01.png	CC0-1.0	https://opengameart.org/content/particle-pack-80-sprites	PNG/dirt_01.png	2bfbb14d4f99982db4712d224bcef3157e7035d09d3b76cb09b64e19946be6d7
+fx/Perlin_1_-_128x128.png	CC0-1.0	https://opengameart.org/content/noise-texture-pack	128x128/Perlin/Perlin 1 - 128x128.png	7df740fd5399cb442fe8836ae152e4ce5919c7384f946a58ec3a89a188f9609f
+fx/Cracks_2_-_128x128.png	CC0-1.0	https://opengameart.org/content/noise-texture-pack	128x128/Cracks/Cracks 2 - 128x128.png	b1ff8bcea43e1debdb3a33718973304930ba1016d5374defd8f9c18583250469
+fx/Starfield_3_-_512x512.png	CC0-1.0	https://opengameart.org/content/seamless-space-backgrounds	Small 512x512/Starfields/Starfield 3 - 512x512.png	a36f3fc5c53c1741de5a2ae49393755985052e831cc9c79c69365605fafba64a
+fx/darkPurple.png	CC0-1.0	https://opengameart.org/content/space-shooter-redux	Backgrounds/darkPurple.png	8245e3d8c5341981135b1699de877fdc994e52cc180ad63ebc18948f63241e61
+fx/Lava004_1K-JPG_Color.jpg	CC0-1.0	https://ambientcg.com/a/Lava004	Lava004_1K-JPG_Color.jpg	ed619f8b336fb3c4c1dec40e3447ad437a1c06eea0e74d12c5ac4a8f87919eab
+fx/Lava004_1K-JPG_Emission.jpg	CC0-1.0	https://ambientcg.com/a/Lava004	Lava004_1K-JPG_Emission.jpg	651491faeaf46d9253c37278aac357a2991ce5c583462174b99a8fbd83f7fb04
+fx/Lava004_1K-JPG_Displacement.jpg	CC0-1.0	https://ambientcg.com/a/Lava004	Lava004_1K-JPG_Displacement.jpg	5cd8e8ef8e203a575ba10e35c2cad60dd1dc287004d1b211e4f3756ed03bc0e1
+fx/dry_ground_01_disp_1k.jpg	CC0-1.0	https://polyhaven.com/a/dry_ground_01	dry_ground_01_disp_1k.jpg	79ef6585c0b1a07ef73108aacbf2ef166b308c9053a56c6e1b95d77ae0e5f8ff
+ladder/rope_ladder_2.png	CC-BY-3.0	https://opengameart.org/content/rope-ladder	rope_ladder_2.png	70ba3f4c2e7591343e8d69700796ceb8e773951c524590942ccf6a4adbc93645
+ladder/rope_ladder-32x32.xcf	CC-BY-3.0	https://opengameart.org/content/rope-ladder	rope_ladder-32x32.xcf	24fe5c8d886945cd234259a00400688ed5df8d7e8dabd8b43a201443e686db3f
+hud/navigation-arrow.svg	MIT	https://github.com/phosphor-icons/core/tree/main/assets/regular	navigation-arrow.svg	d3c3a31c8cbeedf1a61771251d04c901687da1649a52c183109257fb9a7802ae
+hud/gas-pump.svg	MIT	https://github.com/phosphor-icons/core/tree/main/assets/regular	gas-pump.svg	e5a8f2ae08bf8f21f6c92f1b271d3cbca1602950c1a03d3a7aefb2d093aac445
+hud/gauge.svg	MIT	https://github.com/phosphor-icons/core/tree/main/assets/regular	gauge.svg	053e22a3b54c3baa7997bd0fddbf2cc35cbdd2662842b553d13d9f2a58c67f4a
+hud/ladder.svg	MIT	https://github.com/phosphor-icons/core/tree/main/assets/regular	ladder.svg	10317d9b44af13de26e13ccfde301e15c449c7d5041ea421f4ef0b8889a11617
+hud/flashlight.svg	MIT	https://github.com/phosphor-icons/core/tree/main/assets/regular	flashlight.svg	57b4b07fc11f5df19951ee3ccad268f9067f31932586f773c685c739e66273c6
+hud/compass.svg	MIT	https://github.com/phosphor-icons/core/tree/main/assets/regular	compass.svg	00c7e42415f795fcea90bd9dc0b2c8266b4e9601d2937cb122cd03b7e9e9e198
+hud/speedometer.svg	MIT	https://github.com/phosphor-icons/core/tree/main/assets/regular	speedometer.svg	46038ab9fb081574f685384c824f8d352ea0bba84009b418283ca5abc8ccee98
+hud/LICENSE	MIT	https://github.com/phosphor-icons/core/tree/main/assets/regular	LICENSE	b5b1f1da112d18ea2147decfd48ddc1bf2b5aeb6c265381579340e95b15a2bb2
+sfx/cabin.ogg	CC0-1.0	https://bigsoundbank.com/helicopter-1-s0263.html	0263.ogg	7750f36584f136a9a9057b0eb0bfd60cb5b7d343efaa38faad907049fd74a125
+sfx/rotor.mp3	CC0-1.0	https://freesound.org/people/qubodup/sounds/187681/	187681_71257-hq.mp3	ceef20913cb66bd0c8dde703976d3f3ed7b36a95caec550496a20211d02a360b
+sfx/alarm.mp3	CC0-1.0	https://freesound.org/people/bbrocer/sounds/389511/	389511_4297074-hq.mp3	8e8af8e98cd3b53f9cd3e5370ae5946b3b037ee51a2a81a4e4b02dccaba2340f
+sfx/steps.mp3	CC0-1.0	https://freesound.org/people/ZackSoundLab/sounds/789609/	789609_15768996-hq.mp3	845985c17bde3a299674d72b213c9a0b905941ee091a2ce169f4ef5b61f38f80
+sfx/horde.mp3	CC0-1.0	https://freesound.org/people/voiceofgup/sounds/165872/	165872_2276901-hq.mp3	64d1c885e5e0fccca6c423532529e655829a8bedf682125cbb4ac150735b36b5
+sfx/quake.mp3	CC0-1.0	https://freesound.org/people/uagadugu/sounds/222521/	222521_255863-hq.mp3	c0711d04a2c000e0dfbbd9284210056051920b1768b26403182f22d12703a0b8
+sfx/cabin-shake.mp3	CC0-1.0	https://freesound.org/people/RutgerMuller/sounds/51113/	51113_179538-hq.mp3	1af02a719fd2685d16cecd844de8a6363cd3cfb224fc91fc23175ef7174d9eca
+sfx/rubble.mp3	CC0-1.0	https://freesound.org/people/Trancox/sounds/391919/	391919_7066974-hq.mp3	2c3c35d80cf1b6f3bb447678ba8e8365af59ecb7f9169bda78879eb81cf668be
+sfx/rocks.mp3	CC0-1.0	https://freesound.org/people/iwanPlays/sounds/567249/	567249_7108319-hq.mp3	6fdc4ecbc4c1140d9354a64575892f57a5d476cf8b8421fdd2daa90a401342e4
+sfx/gate.mp3	CC0-1.0	https://freesound.org/people/Qvantor/sounds/880774/	880774_19512113-hq.mp3	cf587a74d6980e9890f5ad56d0d2c4d56460058e37196bc6a1a73aa7d758a889
+sfx/pass.mp3	CC0-1.0	https://freesound.org/people/BigDino1995/sounds/697634/	697634_7705347-hq.mp3	5a0fe409fb59bfce83ce46eb5fd9b529450856b225c24cbb8a00170603fc98dd
