@@ -168,7 +168,7 @@ function gate(end, pearls, eclipse) {
   for (const [name, runs] of Object.entries(rows)) {
     for (let i=0; i<runs.length; i+=4) {
       const [x,y,z,count] = runs.slice(i,i+4);
-      const lit = name==='black_concrete' && pearls>1+x/3;
+      const lit = end && sockets.some(([sx,sy,sz], index) => index < pearls && sx===x && sy===y && sz===z);
       const id = lit ? 'sea_lantern' : name;
       const glow = lit || id==='red_stained_glass' || id==='shroomlight';
       box(x+(count-1)*.5,y,z,count,1,1,palette[id],glow ? 4 : 0);
@@ -332,7 +332,7 @@ function rescue(t,x,y,z) {
   const onDeck=1-ease(t,3.5,4.8)+ease(t,15.9,17.1);
   const onGround=ease(t,4.8,7.4)-ease(t,13,15.9);
   const walking=ease(t,7.4,8.45)-ease(t,11.8,13);
-  const slot=-3+3*ease(t,9,10.15)+3*ease(t,10.25,11.4);
+  const slot=mix(mix(sockets[0][0],sockets[1][0],ease(t,9,10.15)),sockets[2][0],ease(t,10.25,11.4));
   const px=mix(x-2.65,x+3.6,onDeck)+(slot-1.16)*walking;
   const py=mix(y,-15.5,onGround);
   const pz=z-.3+2.14*walking;
