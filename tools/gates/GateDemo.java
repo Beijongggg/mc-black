@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.Blocks;
 
 /** Standalone capture fixture for a disposable singleplayer world, never bundled with the game. */
 public final class GateDemo implements ModInitializer {
+    static final int RING_X = 320;
     private GateShow show;
     private int elapsed;
     private boolean ring;
@@ -45,7 +46,7 @@ public final class GateDemo implements ModInitializer {
             return 0;
         }
         stop();
-        int x = nether ? 0 : 320;
+        int x = nether ? 0 : RING_X;
         player.teleportTo(level, x + .5, nether ? 181 : 177, nether ? -48 : -46,
                 Set.of(), 0, nether ? 7 : 3, false);
         ring = !nether;

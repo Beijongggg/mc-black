@@ -45,8 +45,8 @@ public final class GateCapture implements FabricClientGameTest {
             command("tp @s 7.5 179 -26 15 7");
             snapshot(176, "near");
             checkCorridor(0);
-            String front = "320.5 177 -46 0 7";
-            String deck = "320.5 161 -7.5 0 15";
+            String front = (GateDemo.RING_X + .5) + " 177 -46 0 7";
+            String deck = (GateDemo.RING_X + .5) + " 161 -7.5 0 15";
             begin("end", front);
             command("tp @s " + front);
             snapshot(23, "locked");
@@ -60,10 +60,10 @@ public final class GateCapture implements FabricClientGameTest {
             snapshot(196, "open");
             command("tp @s " + deck);
             snapshot(220, "three");
-            checkCorridor(320);
-            command("tp @s 324.5 174 -23 10 -4");
+            checkCorridor(GateDemo.RING_X);
+            command("tp @s " + (GateDemo.RING_X + 4.5) + " 174 -23 10 -4");
             snapshot(238, "near");
-            command("tp @s 320.5 182 -78 0 6");
+            command("tp @s " + (GateDemo.RING_X + .5) + " 182 -78 0 6");
             snapshot(260, "basin");
         }
     }

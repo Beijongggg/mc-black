@@ -94,13 +94,19 @@ public final class GateVista {
         }
     }
 
+    private int reflection(int row, double night) {
+        double distance = sat((row + 7) / 9.);
+        return night > .01 ? alpha(0x110b2a, night * (.66 + .20 * distance))
+                : alpha(0xff4100, .29 * distance);
+    }
+
     private void eclipse() {
         double night = sat(p * 2.2);
         horizon(night);
         // The sea catches the passing front. Its edge overlaps the rock faces instead of ending in midair.
         for (int i = -14; i < 18; i++) {
-            int near = alpha(0x130928, night * .75);
-            int far = near;
+            int near = reflection(i, night);
+            int far = reflection(i+1, night);
             double z = i * 5;
             out.vertex(-110, -24.88, z, near);
             out.vertex(110, -24.88, z, near);
@@ -141,7 +147,7 @@ public final class GateVista {
             Section last = null;
             for (int i = 0; i <= 72; i++) {
                 double u = i/72.;
-                double a = j*2*PI/7 + t*.16 + u*2.9;
+                double a = j*2*PI/7 + noise(j)*.39 + t*.16 + u*(2.45 + noise(42-j));
                 double r = (.06 + .88*u)*radius;
                 double w = sin(u*PI) * (1.2 + .9*sin(j));
                 var s = new Section(r*cos(a),r*sin(a),1.45, w*cos(a),w*sin(a),
@@ -155,7 +161,7 @@ public final class GateVista {
         orbit(radius, radius + 3.6, .8, 0xe89bccff, 0x005a2eff);
         orbit(radius + .75, radius + .90, .65, 0xab8b75ff, 0xeefbdcff);
         for (int side : new int[]{-1,1}) {
-            glow(side * radius, 0, -.5, 28*bloom, .52, 0xf096cfff);
+            glow(side * radius, 0, -.5, 27*bloom, .42, 0x9796cfff);
             glow(side * radius, 0, -.55, 5*bloom, 7*bloom, 0x907963ff);
         }
     }
@@ -204,17 +210,19 @@ public final class GateVista {
     // The lower lip pulls away first. Several braids of light follow the moving lip into the ravine.
     private void cascade(int side, int j) {
         Section rim = null, mantle = null, core = null;
+        double phase = noise(29*j + side*7)*PI*2;
         double start = 15 - noise(j)*1.8;
         double z = 1.7 - j*.35;
         for (int i = 0; i <= 40; i++) {
             double u = i/40.;
             double y = start - u * (49 + 4*noise(j));
             double split = sat(p*1.32 + .42*u - .32);
-            double wave = sin(13*u - 4*t + j*.8) + .35*sin(29*u - 6*t + j);
+            double wave = sin(13*u - 4*t + phase) + .48*sin(29*u - 6*t + j + phase)
+                    + .17*sin(64*u - 12*t + phase);
             double base = 1.45 + j*2.08;
-            double x = side * (base + split * (19.8 - j*1.32) + 9*u*u + wave*(.17 + u*.82));
+            double x = side * (base + split * (19.8 - j*1.32) + 9*u*u + wave*(.42 + u*.91));
             double depth = z - 13*u*u + .48*wave;
-            double w = side * (1.3 - .55*split + .32*wave);
+            double w = side * (1.39 - .58*split + .42*wave);
             double shine = .44 + .34*sin(18*u-6*t+j) + .2*sin(52*u - 12*t + j*4);
             var r = new Section(x-w*3, y, depth+.45, w*6, 0, 0x04ff1002, 0x33ff2b00);
             var m = new Section(x-w, y, depth, w*2, 0, 0xfaff7200, 0xf8c21600);
@@ -234,8 +242,8 @@ public final class GateVista {
         for (int side : new int[]{-1,1}) {
             for (int j = 0; j < 3; j++) {
                 for (int i = 0; i < 36; i++) {
-                    double u = (i/36. + t*(.018 + p*.09) + j*.21) % 1;
-                    double turn = 8*u + j*1.37 + 1.25*t;
+                    double u = (i/36. + t*(.018 + p*.09) + j*.21 + side*.06 + 1) % 1;
+                    double turn = 8*u + j*1.37 + 1.25*t + side*.78;
                     double lift = p * u*u;
                     double span = (1 - u)*28 + 4;
                     double x = side * (span + (5 + 3*u)*cos(turn) + 3*sin(4*u) + 2*sin(i*34.));
@@ -246,6 +254,23 @@ public final class GateVista {
                     glow(x, y+scale*.28, z+.27, scale*1.4, scale, alpha(0x953317, .24*density));
                     glow(x, y, z, scale*1.38, scale, alpha(0x100d1a, .95*density));
                     glow(x+scale*.19, y-scale*.27, z-.4, scale, scale*.79, alpha(0x03030b, .91*density));
+                }
+            }
+            // Thin strands tie the rolling banks to the sill. Leave the centre open for the pilot.
+            for (int j = 0; j < 19; j++) {
+                Section last = null;
+                double phase = noise(side * 23 + j) * PI * 2;
+                for (int i = 0; i <= 48; i++) {
+                    double u = i / 48.;
+                    double curl = phase + 7 * u - t * 1.8;
+                    double x = side * ((1-u)*26 + 4 + (5-3*u)*cos(curl) + 4*sin(u*4.5 + side*.73));
+                    double y = -28 + 4*sin(curl) + 1.7*cos(3*curl) + u*u*18;
+                    double w = sin(u*PI) * (j%4 == 0 ? .26 : 1.7);
+                    double pulse = p * sin(u*PI) * (.63 + .27*cos(20*u-6*t+phase));
+                    int edge = alpha(j%4 == 0 ? 0xd36534 : 0x050410, pulse);
+                    var next = new Section(x, y, -43*(1-u)-5, w*sin(curl), w, edge, 0x00090816);
+                    join(last, next);
+                    last = next;
                 }
             }
         }
