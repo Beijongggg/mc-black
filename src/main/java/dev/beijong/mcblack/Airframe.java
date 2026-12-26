@@ -24,13 +24,13 @@ public final class Airframe {
         // 三格宽的侧门，两格高的通道。副驾与前风挡位置留空。
         layer(parts, 0, -10, "R");
         layer(parts, 0, -3, "RWWWR", "R...R");
-        layer(parts, 0, 3, "R.D.R");
+        layer(parts, 0, 3, "R...R");
         layer(parts, 1, -10,
                 "R", "WWRWW", "R", "W", "R", "RRR", "RRR", "WWWWW", "W...W");
         layer(parts, 1, 3, "D...D");
         layer(parts, 2, -10, "W");
         layer(parts, 2, -3,
-                "RRRRR", "WRRRW", "WRRRW", "WWRWW", "WWRWW", "WWWWW", "WWWWW");
+                "RRRRR", "WRRRW", "WRRRW", "WWRWW", "WWRWW", "WWWWW", "W...W");
         layer(parts, 3, -10, "L");
         layer(parts, 3, -2, "B.B", "DRD", "DID");
 

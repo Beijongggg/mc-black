@@ -52,6 +52,8 @@ final class AirframeTest {
         }
         for (double d = 0; d < 10; d += 0.05) {
             assertFalse(occupied(1, 1.62 - 0.35 * d, 2 + d), "驾驶席前下方");
+            assertFalse(occupied(1, 1.62 + 0.32 * d, 2 + d), "驾驶席看不到门洞上沿");
+            assertFalse(occupied(1 - .5 * d, 1.62 - .55 * d, 2 + d), "挡住右下方的停机坪");
             assertFalse(occupied(-2 - d, 1.62 - 2 * d, 2), "副驾侧下方");
         }
     }
