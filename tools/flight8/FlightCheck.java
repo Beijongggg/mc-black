@@ -65,6 +65,7 @@ public final class FlightCheck implements FabricClientGameTest {
                 server.runCommand("fill -20 154 17 25 154 65 minecraft:grass_block");
                 editAndAssemble();
                 flyWithFive();
+                watchFromPad();
                 flyWithSeven();
                 landAndUnpack();
             } finally {
@@ -180,8 +181,46 @@ public final class FlightCheck implements FabricClientGameTest {
         check(firstPitch > 0 && lastPitch > firstPitch + .4f, "rotor pitch did not rise");
     }
 
+    // Exchange places with one of the two waiting players and watch the next flight from outside.
+    private void watchFromPad() {
+        var input = client.getInput();
+        command("leave");
+        input.pressKey(o -> o.keyHotbarSlots[8]);
+        input.lookAt(-90, -10);
+        input.holdKeyFor(o -> o.keyDown, 29);
+        client.waitTicks(10);
+        server.runOnServer(s -> {
+            crew.getFirst().command(s, "pilot");
+            crew.get(4).command(s, "board");
+        });
+        capture("from-pad");
+        holdVertical(true, 75);
+        input.lookAt(-90, -24);
+        client.waitTicks(10);
+        var above = positions("ground-view");
+        check(above.getFirst().y == 159 && above.getLast().y == 159
+                && above.subList(1, 6).stream().allMatch(p -> p.y > 163), "wrong group left on pad");
+        check(client.computeOnClient(mc -> mc.level.players().stream().filter(p -> p.getY() > 163).count() == 5),
+                "ground client lost sight of airborne players");
+        check(bells == 2, "ground client missed the launch signal");
+        capture("from-below");
+        holdVertical(false, 35);
+        client.waitTicks(10);
+        server.runOnServer(s -> crew.getFirst().command(s, "copilot"));
+        input.lookAt(-90, -10);
+        input.holdKeyFor(o -> o.keyUp, 24);
+        command("pilot");
+        input.lookAt(0, 25);
+    }
+
+    private void holdVertical(boolean up, int ticks) {
+        server.runOnServer(s -> crew.getFirst().verticalInput(up, !up));
+        client.waitTicks(ticks);
+        server.runOnServer(s -> crew.getFirst().verticalInput(false, false));
+    }
+
     private void flyWithSeven() {
-        server.runOnServer(s -> crew.subList(4, 6).forEach(bot -> bot.command(s, "board")));
+        server.runOnServer(s -> crew.getLast().command(s, "board"));
         client.waitTicks(12);
         var seats = positions("boarded");
         check(seats.stream().distinct().count() == 7, "overlapping crew");
@@ -192,7 +231,7 @@ public final class FlightCheck implements FabricClientGameTest {
         var input = client.getInput();
         input.holdKeyFor(o -> o.keyJump, 15);
         capture("spooling");
-        check(hud.contains("起飞") && bells == 2, "missing preflight signal");
+        check(hud.contains("起飞") && bells == 3, "missing preflight signal");
         input.holdKeyFor(o -> o.keyShift, 5);
         client.waitTicks(48);
         check(hud.contains("怠速") && positions("aborted").stream().allMatch(p -> Math.abs(p.y - 160) < .1),
@@ -210,7 +249,7 @@ public final class FlightCheck implements FabricClientGameTest {
         check(height > 163 && airborne.stream().allMatch(p -> Math.abs(p.y - height) < .1),
                 "not all seven left together");
         check(hud.contains("飞行") && hud.contains("7/7"), "incorrect airborne readout");
-        checkStartup(3);
+        checkStartup(4);
         check(client.computeOnClient(mc -> mc.level.players().size() == 7
                 && mc.level.players().stream().allMatch(p -> Math.abs(p.getY() - height) < .25)),
                 "pilot client lost crew");
@@ -249,9 +288,7 @@ public final class FlightCheck implements FabricClientGameTest {
         input.lookAt(172, 4);
         client.waitTicks(12);
         capture("handoff");
-        server.runOnServer(s -> crew.getFirst().descend(true));
-        client.waitTicks(52);
-        server.runOnServer(s -> crew.getFirst().descend(false));
+        holdVertical(false, 52);
         client.waitTicks(8);
         var landed = positions("new-pilot-landing");
         check(hud.contains("怠速") && landed.stream().allMatch(p -> Math.abs(p.y - 156) < .1),

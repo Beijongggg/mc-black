@@ -32,8 +32,8 @@ record ScriptCrew(ServerPlayer player, EmbeddedChannel channel) {
         server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "black " + command);
     }
 
-    void descend(boolean down) {
-        var input = new Input(false, false, false, false, false, down, false);
+    void verticalInput(boolean jump, boolean shift) {
+        var input = new Input(false, false, false, false, jump, shift, false);
         player.connection.handlePlayerInput(new ServerboundPlayerInputPacket(input));
     }
 
