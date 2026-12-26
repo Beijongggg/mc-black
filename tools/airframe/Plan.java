@@ -37,6 +37,7 @@ public final class Plan {
                 g.setColor(new Color(Preview.material(part.block())));
                 g.fillRect(x, z, CELL - 1, CELL - 1);
                 if (part.block().equals("barrel")) label(g, "桶", x + 4, z + 20, 17, PAPER);
+                if (part.block().equals("redstone_lamp")) label(g, "灯", x + 4, z + 20, 17, PAPER);
                 if (part.block().equals("crafting_table")) label(g, "台", x + 4, z + 20, 17, Color.BLACK);
                 if (part.block().equals("lodestone")) label(g, "磁", x + 3, z + 21, 19, PAPER);
                 if (part.block().equals("iron_block")) label(g, "铁", x + 3, z + 21, 19, Color.BLACK);
