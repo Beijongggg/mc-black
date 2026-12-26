@@ -100,4 +100,13 @@ class BlackTideTest {
         return mesh.stream().map(FogMesh.Quad::a)
                 .filter(v -> (v.argb() >> 16 & 255) > 200 && v.alpha() > 45).toList();
     }
+
+    @Test void aPursuersWakeMovesWithItsActualFeetAndDisappearsAboveTheFog() {
+        var field = new FogField();
+        field.receive(new BlackTide(120, 40, 6), null);
+        var road = FogMesh.wake(field, 6, 0, 10, 4);
+        assertFalse(road.isEmpty());
+        assertTrue(road.stream().allMatch(q -> Math.abs(q.a().x()-6)<.8 && Math.abs(q.a().z()-10)<.8));
+        assertTrue(FogMesh.wake(field, 6, 10, 10, 4).isEmpty());
+    }
 }

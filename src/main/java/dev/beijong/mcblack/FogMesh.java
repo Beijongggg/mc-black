@@ -162,4 +162,25 @@ public final class FogMesh {
     private static boolean coplanar(double a, double b, double c, double d) {
         return Math.abs(a-b) + Math.abs(a-c) + Math.abs(a-d) < .001;
     }
+
+    /** Windblown ash kicked up by actual pursuers. Never replace or hide their attack animations. */
+    public static List<Quad> wake(FogField field, double x, double y, double z, double stride) {
+        var tide = field.tide();
+        if (tide.height(x,z) < y) return List.of();
+        var wisps = new ArrayList<Quad>(4);
+        for (int i = 0; i < 4; i++) {
+            double phase = stride * .39 + i * 2.4;
+            double t = (tide.tick() * .061 + i * .25) % 1;
+            double dx = Math.cos(phase) * (.28 + t * .21);
+            double dz = Math.sin(phase) * (.28 + t * .21);
+            double h = y + .06 + .54 * t;
+            int color = tint(0x8292a4, (1 - t) * .51);
+            var a = new Vertex(x+dx, h, z+dz, color);
+            var b = new Vertex(x+dx-.42*dz, h, z+dz+.42*dx, color);
+            var c = new Vertex(x+dx-.54*dz, h+.27, z+dz+.54*dx, 0x8292a4);
+            var d = new Vertex(x+dx-.29*dz, h+.21, z+dz+.29*dx, 0x8292a4);
+            wisps.add(new Quad(a,b,c,d));
+        }
+        return wisps;
+    }
 }
