@@ -113,6 +113,14 @@ public final class SupplySite {
     }
 
     private static void street(Terrain t) {
+        // The rear approach climbs a ridge clear of the tail. Zombies must walk over it.
+        for (int z = -31; z < -12; z++) for (int x = -6; x <= 6; x++) {
+            int height = Math.max(0, 4 - Math.abs(z + 21) / 2);
+            t.column(x, -3, height - 1, z, "stone");
+            t.put(x, height, z, Math.abs(x) < 4 ? "gravel" : "moss_block");
+            t.column(x, height + 1, height + 4, z, "air");
+        }
+
         for (int z = -12; z <= 16; z++) {
             for (int x = 8; x <= 15; x++) {
                 t.put(x, -4, z, "granite");

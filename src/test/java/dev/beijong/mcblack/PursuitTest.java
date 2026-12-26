@@ -80,4 +80,37 @@ class PursuitTest {
         assertNotEquals(Exposure.Effect.DIE, escaped.step(true, false));
         assertEquals(Exposure.Effect.DIE, trapped.step(true, false));
     }
+
+    @Test void approachingEachYardWarnsTwoSecondsBeforeBreakingGroundExactlyOnce() {
+        for (boolean rising : new boolean[]{false, true}) {
+            var quake = new YardQuake(rising);
+            var site = quake.center();
+            int z = rising ? 420 : 190;
+            assertEquals(z, site.getZ());
+            assertEquals(-1, quake.advance(new Flight.Point(0, 160, z - 60)));
+            var near = new Flight.Point(0, 160, z - 35);
+            assertEquals(0, quake.advance(near));
+            for (int i = 1; i < 40; i++) assertEquals(-1, quake.advance(near));
+            for (int step = 1; step <= 8; step++) {
+                assertEquals(step, quake.advance(near));
+                for (int i = 0; i < 3; i++) assertEquals(-1, quake.advance(near));
+            }
+            for (int i = 0; i < 100; i++) assertEquals(-1, quake.advance(near));
+        }
+    }
+
+    @Test void zombiesHaveAWalkableApproachFromBehindARidge() {
+        var column = new java.util.HashMap<Integer, Integer>();
+        SupplySite.build((x, y, z, block) -> {
+            if (x == 0 && !block.equals("air")) column.merge(z, y, Math::max);
+        }, SupplySite.Kind.YARD);
+        int top = 0;
+        for (int z = -28; z < -10; z++) {
+            assertNotNull(column.get(z));
+            assertTrue(Math.abs(column.get(z) - column.get(z + 1)) <= 1);
+            top = Math.max(top, column.get(z));
+        }
+        assertTrue(top - column.get(-28) >= 3);
+        assertEquals(0, column.get(-11));
+    }
 }
