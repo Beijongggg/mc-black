@@ -11,7 +11,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 
@@ -27,7 +28,7 @@ public final class BlackEscape implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> {
             var root = literal("black");
             root.then(literal("start")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .executes(ctx -> {
                     var source = ctx.getSource();
                     if (current != null) {
