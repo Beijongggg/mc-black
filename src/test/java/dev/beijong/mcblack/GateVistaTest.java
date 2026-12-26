@@ -18,14 +18,26 @@ class GateVistaTest {
         assertFalse(after.redSky);
     }
 
+    @Test
+    void theLavaRetreatsFromTheFlightLineAndTheFogReachesOutOfTheCanyon() {
+        var closed = observe(GateScene.NETHER, 0);
+        var open = observe(GateScene.NETHER, 1);
+        assertTrue(closed.redSky && closed.lavaInFront);
+        assertFalse(open.lavaInFront);
+        assertTrue(open.distantSmoke && open.smokeAtSill);
+    }
+
     private static View observe(GateScene scene, double opening) {
-        var view = new View();
+        var view = new View(scene);
         GateVista.draw(scene, opening, 200, view::vertex);
         return view;
     }
 
     private static class View {
-        boolean redSky, night, stars;
+        final GateScene scene;
+        View(GateScene scene) { this.scene = scene; }
+
+        boolean redSky, night, stars, distantSmoke, smokeAtSill, lavaInFront;
 
         void vertex(double x, double y, double z, int color) {
             int alpha = color >>> 24, red = color >> 16 & 255, blue = color & 255;
@@ -35,7 +47,13 @@ class GateVistaTest {
                 if (red < 40 && blue > red) night = true;
             }
             if (Math.hypot(x, y) < 15 && Math.abs(z) < 5 && blue > 210 && alpha > 180) stars = true;
-            if (Math.abs(x) < 7 && y < -10 && y > -16 && z < -2 && z > -18) {
+            if (red > 205 && blue < 100 && alpha > 205 && Math.abs(x) < 12 && Math.abs(y) < 9
+                    && Math.abs(z) < 7) lavaInFront = true;
+            if (blue < 58 && red < 40 && alpha > 120) {
+                if (z < -27 && y < -18) distantSmoke = true;
+                if (Math.abs(x) < 14 && y > -14 && y < -8 && Math.abs(z) < 7) smokeAtSill = true;
+            }
+            if (scene == GateScene.END && Math.abs(x) < 7 && y < -10 && y > -16 && z < -2 && z > -18) {
                 fail("effects on the pearl platform or ladder");
             }
         }
