@@ -3,8 +3,8 @@ package dev.beijong.mcblack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +15,9 @@ final class GatePassage {
     private GateShow show;
     private final EndGate ring = new EndGate();
     private int coast = 485;
+    private boolean staged;
+    private int clearedThrough = -19;
+    private int nextApproach = -64;
 
     int pearls() { return ring.pearls(); }
 
@@ -29,8 +32,6 @@ final class GatePassage {
         hand.shrink(1);
         return ring.open() ? "末地门已开启！沿梯回机，等全员登机后再飞入。" : "末影珍珠 " + pearls() + "/3";
     }
-    private int clearedThrough = -19;
-    private int nextApproach = -64;
 
     void tick(Sortie sortie, Flight.Point previous, boolean advancing) {
         var level = sortie.level;
@@ -38,6 +39,18 @@ final class GatePassage {
         if (level.dimension() == Level.NETHER) {
             netherThrough(level, (int) flight.position().z() + 96);
             approachRing(level, flight);
+            var end = level.getServer().getLevel(Level.END);
+            var gate = GateRoute.END;
+            if (gate.enter(flight, previous, sortie.blocks.keySet(), ring.open() && end != null, advancing)) {
+                ticket(end, gate.exit);
+                if (!staged) {
+                    // The vanilla island and towers begin beyond this corridor.
+                    clear(end, new BlockPos(-18, 86, -130), new BlockPos(18, 116, -64));
+                    EndStage.build(end);
+                    staged = true;
+                }
+                if (sortie.transfer(end, previous)) close();
+            }
             return;
         }
         if (level.dimension() != Level.OVERWORLD) return;
