@@ -14,11 +14,15 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.renderer.entity.state.ZombieRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /** Nothing is drawn in worlds without a live sortie. No level references cross the render boundary. */
 public final class FogClient implements ClientModInitializer {
     private static final RenderStateDataKey<List<FogMesh.Quad>> FOG = RenderStateDataKey.create();
+    private static final List<BlockPos> YARDS = List.of(new YardQuake(false).center(), new YardQuake(true).center());
     private FogField field;
     private Identifier dimension;
     private int silence;
@@ -42,7 +46,13 @@ public final class FogClient implements ClientModInitializer {
             var state = context.levelState();
             if (mesh == null) {
                 var eye = context.camera().position();
-                var quads = new ArrayList<>(FogMesh.capture(field, FogSync.scene(context.level()), eye.x, eye.y, eye.z));
+                var level = context.level();
+                var scene = FogSync.scene(level);
+                var quads = new ArrayList<>(FogMesh.capture(field, scene, eye.x, eye.y, eye.z));
+                if (level.dimension() == Level.OVERWORLD) for (var yard : YARDS) {
+                    if (Math.abs(eye.x-yard.getX()) > 96 || Math.abs(eye.z-yard.getZ()) > 96) continue;
+                    drawRanks(field, level, yard, quads);
+                }
                 for (var entity : state.entityRenderStates) {
                     if (entity instanceof ZombieRenderState z && !z.isInvisibleToPlayer && z.isAggressive) {
                         quads.addAll(FogMesh.wake(field, z.x, z.y, z.z, z.walkAnimationPos));
@@ -67,6 +77,19 @@ public final class FogClient implements ClientModInitializer {
                         }
                     });
         });
+    }
+
+    static int drawRanks(FogField field, Level level, BlockPos yard, List<FogMesh.Quad> quads) {
+        return FogRanks.draw(field, FogSync.scene(level), yard, feet -> {
+            var floor = feet.below();
+            if (!level.isEmptyBlock(feet) || !level.isEmptyBlock(feet.above())
+                    || !level.getBlockState(floor).isFaceSturdy(level,floor,Direction.UP)) return false;
+            for (var player : level.players()) {
+                double dx = player.getX()-feet.getX()-.5, dz = player.getZ()-feet.getZ()-.5;
+                if (dx*dx+dz*dz < 81) return false;
+            }
+            return true;
+        }, quads);
     }
 
     private void clear() {

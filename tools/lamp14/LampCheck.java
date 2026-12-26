@@ -1,5 +1,7 @@
 package dev.beijong.mcblack;
 
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -12,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -21,10 +24,28 @@ public final class LampCheck implements FabricClientGameTest {
     private ClientGameTestContext client;
     private TestServerContext server;
     private UUID id;
+    private int leaked;
+    private volatile int frames;
+    private int pursuitTick;
+    private float previousHealth;
+    private boolean hitInLight;
 
     @Override public void runTest(ClientGameTestContext context) {
         client = context;
-        ServerTickEvents.END_SERVER_TICK.register(s -> crew.forEach(ScriptCrew::tickConnection));
+        LevelExtractionEvents.END_EXTRACTION.register(event -> frames++);
+        ServerTickEvents.END_SERVER_TICK.register(s -> {
+            crew.forEach(ScriptCrew::tickConnection);
+            if (pursuitTick == 0 || crew.isEmpty()) return;
+            pursuitTick++;
+            var hanger = crew.get(4).player();
+            if (hanger.getHealth() < previousHealth && hanger.getLastHurtByMob() instanceof Zombie attacker
+                    && lit(4) && FogSync.lit(s.overworld(), sortie().beam(),
+                    attacker.getX(), attacker.getY()+1, attacker.getZ())) {
+                hitInLight = true;
+                System.out.println("[lamp14] zombie hit in light hp=" + previousHealth + " -> " + hanger.getHealth());
+            }
+            previousHealth = hanger.getHealth();
+        });
         try (var world = client.worldBuilder().adjustSettings(w -> w.setAllowCommands(true)).create()) {
             server = world.getServer();
             world.getConnection().waitForChunksDownload();
@@ -70,6 +91,7 @@ public final class LampCheck implements FabricClientGameTest {
                 });
             }
         }
+        check(leaked < 100, "no broad sky holes below the fog line");
         System.out.println("[lamp14] PASS");
     }
 
@@ -140,13 +162,20 @@ public final class LampCheck implements FabricClientGameTest {
             sortie.pursuit.reset();
             for (int i=0; i<1880; i++) sortie.pursuit.advance(Chase.OVERWORLD, true);
             for (int i=0; i<80; i++) sortie.pursuit.tick(sortie, sortie.beam());
+            pursuitTick = 1960;
+            previousHealth = 20;
             check(crew.get(4).player().getHealth() == 20 && crew.get(5).player().getHealth() < 20,
                     "80 ticks in fog, lit hanger 20 hp, corner hurt");
         });
-        scan("ladder");
+        // Advancing the fog clock alone doesn't tick pathfinding. Let pursuers run
+        // under normal AI while the copilot holds the light over the ladder.
+        int firstFrame = frames;
+        long start = System.nanoTime();
+        client.waitTicks(40);
+        int inbound = scan("ladder");
         server.runOnServer(s -> check(sortie().status().contains("急撤 Crew6"), "corner named before sweep"));
         look(-13.5, 126, 197.5);
-        scan("corner");
+        int street = scan("corner");
         server.runOnServer(s -> check(!lit(4) && lit(5) && sortie().status().contains("灯下急撤 Crew6"),
                 "corner team member lit and still at risk"));
         look(-2.5,130,168.5);
@@ -154,14 +183,24 @@ public final class LampCheck implements FabricClientGameTest {
         server.runOnServer(s -> check(sortie().flight.yaw() == 0 && !lit(4) && !lit(5),
                 "ridge, nobody lit, heading unchanged"));
         look(1.5,126,190.5);
-        scan("ladder-back");
+        int back = scan("ladder-back");
         var ground = server.computeOnServer(s -> crew.get(5).player().getUUID());
         client.runOnClient(mc -> mc.setCameraEntity(mc.level.getPlayerByUUID(ground)));
         shot("ground");
         client.runOnClient(mc -> mc.setCameraEntity(mc.player));
         client.waitTicks(20);
-        scan("approach");
-        server.runOnServer(s -> deadlines());
+        int approach = scan("approach");
+        System.out.println("[lamp14] scripted sweep extracted frames=" + (frames-firstFrame)
+                + " elapsedMs=" + (System.nanoTime()-start)/1_000_000);
+        check(inbound > 0 && street > 0 && back > 0 && approach > 0, "incoming at both rescues");
+        server.runOnServer(s -> {
+            pursuitTick = 0;
+            check(hitInLight, "attacker and hanging target lit at impact");
+            var hanger = crew.get(4).player();
+            check(lit(4) && hanger.getHealth() < 20 && hanger.getLastHurtByMob() instanceof Zombie,
+                    "wounded hanger under light, last attacker a zombie");
+            deadlines();
+        });
 
     }
 
@@ -206,14 +245,25 @@ public final class LampCheck implements FabricClientGameTest {
         return FogSync.lit(sortie().level, sortie().beam(), player.getX(), player.getY()+1, player.getZ());
     }
 
-    private void scan(String name) {
+    private int scan(String name) {
         shot(name);
-        server.runOnServer(s -> {
+        return server.computeOnServer(s -> {
             var all = s.overworld().getEntitiesOfClass(Zombie.class, new AABB(new BlockPos(0,124,190)).inflate(34));
             var lit = all.stream().filter(z -> FogSync.lit(s.overworld(), sortie().beam(), z.getX(), z.getY()+1, z.getZ())).toList();
+            var target = crew.get(name.equals("corner") ? 5 : 4).player();
+            int incoming = (int) lit.stream().filter(z -> z.isAlive() && z.getTarget() == target
+                    && z.distanceToSqr(target.getX(), target.getY(), target.getZ()) <= 36).count();
+            // Reproject only the present beam over live footing. This excludes old
+            // openings, camera cropping and depth rejection. It does not count mobs.
+            var sweep = new FogField();
+            sweep.receive(Chase.OVERWORLD.after(pursuitTick), sortie().beam());
+            int ranks = FogClient.drawRanks(sweep, s.overworld(), new YardQuake(false).center(), new ArrayList<>());
             System.out.println("[lamp14] " + name + " hp=" + crew.get(4).player().getHealth() + "/" +
                     crew.get(5).player().getHealth() + " zombies=" + all.size() + " lit=" + lit.size()
-                    + " locations=" + lit.stream().map(z -> z.blockPosition().toShortString()).toList());
+                    + " incoming=" + incoming + " distantCandidates=" + ranks + " locations=" + lit.stream().map(z -> z.blockPosition().toShortString()).toList());
+            if (name.equals("corner") || name.equals("ridge")) check(ranks > 0, "distant line on " + name);
+            else check(ranks == 0, "real mobs only in ladder beam");
+            return incoming;
         });
     }
 
@@ -234,7 +284,27 @@ public final class LampCheck implements FabricClientGameTest {
             mc.gui.toastManager().clear();
         });
         client.waitTicks(5);
-        System.out.println("[lamp14] " + client.takeScreenshot(name));
+        var path = client.takeScreenshot(name);
+        System.out.println("[lamp14] " + path);
+        if (name.equals("corner") || name.equals("ridge")) leaked = Math.max(leaked, sky(path));
+    }
+
+    // Both 854x480 shots look down at the back of the rescue site. This patch
+    // lies below the skyline, beyond the team, inside the swept area.
+    private static int sky(Path path) {
+        try {
+            var image = ImageIO.read(path.toFile());
+            int pixels = 0;
+            for (int y=175; y<215; y++) for (int x=380; x<475; x++) {
+                int rgb = image.getRGB(x,y);
+                int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+                if (b >= 205 && g > 160 && b > r + 40) pixels++;
+            }
+            System.out.println("[lamp14] " + path.getFileName() + " sky=" + pixels + "/3800");
+            return pixels;
+        } catch (java.io.IOException ex) {
+            throw new AssertionError(ex);
+        }
     }
 
     private void command(String action) {

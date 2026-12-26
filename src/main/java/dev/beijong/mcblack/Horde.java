@@ -14,13 +14,16 @@ import net.minecraft.world.item.Items;
 final class Horde {
     private static final int LIMIT = 32;
 
-    /** Feet at the rear of the ridge, behind the shop, on the road and by the warehouse. */
+    /** Two long approaches feed the ridge and the back of the shop. The other half
+     * converge on the apron along the painted access lane and the side street.
+     * The usual six-block standoff and live obstruction checks still apply. */
     static List<BlockPos> arrivals(BlackTide tide, BlockPos yard, int deployed) {
         if (deployed >= LIMIT || tide.tick() % 10 != 0) return List.of();
         int lane = (int) (tide.tick() / 10 % 5);
+        BlockPos apron = lane % 2 == 0 ? yard.offset(lane + 1, 1, 7) : yard.offset(-6, 1, lane - 1);
         var result = new ArrayList<BlockPos>(4);
         for (var feet : List.of(yard.offset(lane * 2 - 4, 1, -30), yard.offset(-15 + lane, 1, 16),
-                yard.offset(6, 1, 11 + lane), yard.offset(-15, 1, -6 - lane))) {
+                apron, yard.offset(-22, 1, 4 + 2 * lane))) {
             if (tide.height(feet.getX() + .5, feet.getZ() + .5) > feet.getY() + .5)
                 result.add(feet);
             if (deployed + result.size() == LIMIT) break;
