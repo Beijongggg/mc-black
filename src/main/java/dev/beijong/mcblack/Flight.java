@@ -68,6 +68,15 @@ public final class Flight {
         alarm = false;
     }
 
+    /** Pay for spin-up, level cruise, approach and two seconds of braking. */
+    public void recover(Point entry, BlockPos supply) {
+        position = entry;
+        yaw = roll = pitch = 0;
+        double distance = Math.hypot(supply.getX() + .5 - entry.x, supply.getZ() + .5 - entry.z);
+        double descent = Math.abs(supply.getY() + 2 - entry.y);
+        restart(5 + (int) Math.ceil(distance / 13 + descent / 5));
+    }
+
     public boolean refuel(int burnTicks) {
         if (burnTicks <= 0 || heat == CAPACITY) return false;
         heat = (int) Math.min(CAPACITY, heat + burnTicks * 10L);
