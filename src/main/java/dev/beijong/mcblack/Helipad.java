@@ -61,6 +61,6 @@ final class Helipad {
         player.addItem(new ItemStack(Items.OAK_PLANKS, 16));
         player.addItem(new ItemStack(Items.BREAD, 5));
         player.sendSystemMessage(Component.literal(
-            "可先拆改机体。空手右键甲板磁石或 /black assemble 装配，再用 /black pilot、copilot 或 board 登机。东南角有补给箱。"));
+            "可先拆改机体。空手右键甲板磁石或 /black assemble 装配，再用 /black pilot、copilot 或 board 登机。东南角有补给箱。手持燃料用 /black fuel 投入一件。"));
     }
 }
