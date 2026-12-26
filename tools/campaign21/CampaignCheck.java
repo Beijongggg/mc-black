@@ -12,6 +12,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.entity.Display;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
@@ -56,6 +60,20 @@ public final class CampaignCheck implements FabricClientGameTest {
                 assemble();
                 takeoff();
                 nether();
+                wide(145);
+                skipNarrow();
+                descend();
+                click(3, 1, 1);
+                perish();
+                wide(465);
+                descend();
+                click(-3, 2, 1);
+                click(0, 3, 0);
+                client.getInput().lookAt(0, -35);
+                client.waitTicks(62);
+                capture("opened");
+                returnToDeck();
+                cross(true);
             } finally {
                 server.runOnServer(s -> {
                     crew.forEach(bot -> bot.disconnect(s));
@@ -214,6 +232,204 @@ public final class CampaignCheck implements FabricClientGameTest {
             }
             return plank && rung;
         }), "client cannot see plank and ladder");
+    }
+
+    private static final Flight.Point PICKUP = new Flight.Point(3.5, 74, 544.5);
+    private static final BlockPos NARROW = new BlockPos(-3, 60, 303);
+
+    private void skipNarrow() {
+        server.runOnServer(s -> {
+            aircraft.flight.holdAt(new Flight.Point(.5, 75, 286.5));
+            crew.getFirst().player().setYRot(0);
+        });
+        client.getInput().lookAt(0, 35);
+        client.waitTicks(14);
+        log("before narrow " + hud);
+        check(hud.contains("窄台"), hud);
+        capture("narrow");
+        server.runOnServer(s -> pilot(true));
+        client.waitTicks(82);
+        server.runOnServer(s -> {
+            pilot(false);
+            var f = aircraft.flight;
+            check(f.airborne() && f.position().z() > 325 && f.aboard() == 7, "overflew narrow platform");
+            check(((Container) aircraft.level.getBlockEntity(NARROW)).countItem(Items.ENDER_PEARL) == 2,
+                    "narrow chest untouched");
+            log("skipped narrow " + f.position() + " " + aircraft.status());
+        });
+    }
+
+    // Stage only the cruise legs and the walk between the right door and the chest.
+    private void wide(int z) {
+        var chest = new BlockPos(-11, 59, z);
+        server.runOnServer(s -> {
+            crew.getFirst().command(s, "haul");
+            crew.getFirst().player().setYRot(0);
+            aircraft.flight.holdAt(new Flight.Point(.5, 65, z + .5));
+        });
+        client.getInput().lookAt(90, 35);
+        client.waitTicks(12);
+        server.runOnServer(s -> crew.getFirst().verticalInput(false, true));
+        client.waitTicks(33);
+        server.runOnServer(s -> {
+            crew.getFirst().verticalInput(false, false);
+            var f = aircraft.flight;
+            log("at wide " + f.position() + " " + aircraft.status());
+            check(f.landed() && f.position().y() == 60 && f.aboard() == 7, "landed on wide platform");
+            check(((Container) aircraft.level.getBlockEntity(chest)).countItem(Items.ENDER_PEARL) == 2,
+                    "two backup pearls");
+        });
+        command("leave");
+        server.runOnServer(s -> aircraft.player(id).teleportTo(-9.5, 59, z + .5));
+        client.waitTicks(10);
+        var input = client.getInput();
+        input.lookAt(chest);
+        client.waitTicks(5);
+        input.pressKey(o -> o.keyUse);
+        client.waitTicks(7);
+        client.runOnClient(mc -> {
+            var menu = mc.player.containerMenu;
+            check(menu instanceof ChestMenu && menu.getSlot(8).getItem().is(Items.ENDER_PEARL), "opened wide chest");
+            mc.gameMode.handleContainerInput(menu.containerId, 8, 0, ContainerInput.QUICK_MOVE, mc.player);
+        });
+        client.waitTicks(6);
+        capture("wide-" + z);
+        client.runOnClient(mc -> mc.player.closeContainer());
+        client.waitTicks(4);
+        server.runOnServer(s -> {
+            var player = aircraft.player(id);
+            check(((Container) aircraft.level.getBlockEntity(chest)).countItem(Items.ENDER_PEARL) == 0
+                    && player.getInventory().countItem(Items.ENDER_PEARL) == 2, "took two pearls");
+            log("collected two from " + chest + " remaining 0, hand luggage 2");
+            player.teleportTo(-2.5, 59, z + .5);
+        });
+        client.waitTicks(4);
+        takeoff();
+    }
+
+    private void descend() {
+        server.runOnServer(s -> {
+            var f = aircraft.flight;
+            f.holdAt(PICKUP);
+            // The collector returned to the first cabin spot. Walk to the right sill.
+            for (int i = 0; i < 15; i++) f.walk(id, 0, -1, 0, false,
+                    (x, y, z) -> aircraft.blocks.containsKey(new BlockPos(x, y, z)));
+            crew.getFirst().command(s, "ladder");
+        });
+        client.waitTicks(20);
+        var input = client.getInput();
+        input.lookAt(0, 15);
+        input.holdKey(o -> o.keyShift);
+        input.holdKeyFor(o -> o.keyJump, 5);
+        client.waitTicks(73);
+        input.releaseKey(o -> o.keyShift);
+        client.waitTicks(6);
+        server.runOnServer(s -> {
+            var player = aircraft.player(id);
+            log("ladder landed " + player.position() + " " + aircraft.status());
+            check(aircraft.flight.aboard() == 6 && !aircraft.climbing(id) && Math.abs(player.getY() - 60) < .2,
+                    "ladder descent");
+            player.teleportTo(.5, 60, 543.5);
+        });
+        client.waitTicks(8);
+        input.pressKey(o -> o.keyHotbarSlots[8]);
+        input.lookAt(0, 15);
+        capture("sockets");
+        server.runOnServer(s -> aircraft.player(id).teleportTo(.5, 60, 545.5));
+        client.waitTicks(6);
+    }
+
+    private void perish() {
+        server.runOnServer(s -> {
+            var p = aircraft.player(id);
+            var level = aircraft.level;
+            check(p.getMainHandItem().is(Items.ENDER_PEARL) && p.getMainHandItem().getCount() == 1,
+                    "carrying one spare pearl");
+            p.kill(level);
+            var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(-2, 59, 543, 3, 64, 548));
+            check(drops.stream().filter(i -> i.getItem().is(Items.ENDER_PEARL))
+                    .mapToInt(i -> i.getItem().getCount()).sum() == 1, "dropped one pearl on frame");
+            log("dropped one pearl at " + p.position() + " " + aircraft.status());
+        });
+        client.waitTicks(20);
+        client.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.NETHER && mc.player.isAlive(), 240);
+        server.runOnServer(s -> {
+            var p = aircraft.player(id);
+            var f = aircraft.flight;
+            var target = f.passenger(id);
+            check(p.isAlive() && p.getInventory().isEmpty() && f.walking(id)
+                    && p.distanceToSqr(target.x(), target.y(), target.z()) < .5 && f.aboard() == 7,
+                    "automatic Nether respawn on original aircraft with no personal possessions");
+            check(aircraft == BlackEscape.current() && aircraft.blocks.equals(built) &&
+                    aircraft.cargo.get(BARREL).countItem(Items.COAL) == 11, "shared reserves intact");
+            check(aircraft.status().contains("1/3") && aircraft.level.getBlockState(new BlockPos(3, 60, 547))
+                    .is(Blocks.SEA_LANTERN), "right socket still lit");
+            log("respawn on deck " + p.position() + " empty pockets, 11 coal, right socket lit " + aircraft.status());
+        });
+        capture("respawn");
+    }
+
+    private void click(int x, int filled, int remaining) {
+        var pos = new BlockPos(x, 60, 547);
+        var input = client.getInput();
+        input.lookAt(pos);
+        client.waitTicks(5);
+        input.pressKey(o -> o.keyUse);
+        client.waitTicks(7);
+        server.runOnServer(s -> {
+            var state = aircraft.level.getBlockState(pos);
+            var pearls = aircraft.player(id).getMainHandItem().getCount();
+            log("clicked " + x + " state=" + state + " hand=" + pearls + " " + aircraft.status());
+            check(state.is(Blocks.SEA_LANTERN) && pearls == remaining, "clicked pearl " + x);
+            check(aircraft.status().contains(filled + "/3") && aircraft.level.dimension() == Level.NETHER, "manual opening");
+        });
+    }
+
+    private void blocked(boolean hanging) {
+        server.runOnServer(s -> pilot(true));
+        client.waitTicks(25);
+        server.runOnServer(s -> {
+            pilot(false);
+            var f = aircraft.flight;
+            log("held hanging=" + hanging + " " + f.position() + " " + aircraft.status());
+            check(aircraft.level.dimension() == Level.NETHER && f.position().z() >= 549.8 && f.position().z() < 550.5,
+                    "six held at gate");
+            check(aircraft.status().contains("还差1人") && f.aboard() == 6 && aircraft.climbing(id) == hanging,
+                    "missing one");
+            f.holdAt(PICKUP);
+            // A discontinuous reset excites the old swing. Lower a fresh line after returning.
+            if (!hanging) {
+                crew.getFirst().command(s, "haul");
+                crew.getFirst().command(s, "ladder");
+            }
+        });
+        client.waitTicks(10);
+    }
+
+    private void returnToDeck() {
+        blocked(false);
+        server.runOnServer(s -> {
+            var foot = aircraft.ladder.foot();
+            log("ladder foot " + foot);
+            aircraft.player(id).teleportTo(foot.x(), 60, foot.z());
+        });
+        client.waitTicks(5);
+        var input = client.getInput();
+        input.lookAt(-90, -50);
+        input.holdKeyFor(o -> o.keyJump, 16);
+        client.waitTicks(5);
+        check(server.computeOnServer(s -> aircraft.climbing(id)), "grabbed rope from frame");
+        capture("hanging");
+        blocked(true);
+        input.holdKeyFor(o -> o.keyJump, 73);
+        client.waitTicks(8);
+        server.runOnServer(s -> {
+            check(aircraft.flight.aboard() == 7 && !aircraft.climbing(id), "back on deck");
+        });
+        client.getInput().lookAt(0, -12);
+        client.waitTicks(7);
+        log("back on board " + hud);
+        check(hud.contains("7/7") && hud.contains("3/3"), hud);
     }
 
     private void observe(MinecraftServer s) {
