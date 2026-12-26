@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -24,10 +25,27 @@ public final class LampCheck implements FabricClientGameTest {
     private TestServerContext server;
     private UUID id;
     private int leaked;
+    private volatile int frames;
+    private int pursuitTick;
+    private float previousHealth;
+    private boolean hitInLight;
 
     @Override public void runTest(ClientGameTestContext context) {
         client = context;
-        ServerTickEvents.END_SERVER_TICK.register(s -> crew.forEach(ScriptCrew::tickConnection));
+        LevelExtractionEvents.END_EXTRACTION.register(event -> frames++);
+        ServerTickEvents.END_SERVER_TICK.register(s -> {
+            crew.forEach(ScriptCrew::tickConnection);
+            if (pursuitTick == 0 || crew.isEmpty()) return;
+            pursuitTick++;
+            var hanger = crew.get(4).player();
+            if (hanger.getHealth() < previousHealth && hanger.getLastHurtByMob() instanceof Zombie attacker
+                    && lit(4) && FogSync.lit(s.overworld(), sortie().beam(),
+                    attacker.getX(), attacker.getY()+1, attacker.getZ())) {
+                hitInLight = true;
+                System.out.println("[lamp14] zombie hit in light hp=" + previousHealth + " -> " + hanger.getHealth());
+            }
+            previousHealth = hanger.getHealth();
+        });
         try (var world = client.worldBuilder().adjustSettings(w -> w.setAllowCommands(true)).create()) {
             server = world.getServer();
             world.getConnection().waitForChunksDownload();
@@ -144,11 +162,15 @@ public final class LampCheck implements FabricClientGameTest {
             sortie.pursuit.reset();
             for (int i=0; i<1880; i++) sortie.pursuit.advance(Chase.OVERWORLD, true);
             for (int i=0; i<80; i++) sortie.pursuit.tick(sortie, sortie.beam());
+            pursuitTick = 1960;
+            previousHealth = 20;
             check(crew.get(4).player().getHealth() == 20 && crew.get(5).player().getHealth() < 20,
                     "80 ticks in fog, lit hanger 20 hp, corner hurt");
         });
         // Advancing the fog clock alone doesn't tick pathfinding. Let pursuers run
         // under normal AI while the copilot holds the light over the ladder.
+        int firstFrame = frames;
+        long start = System.nanoTime();
         client.waitTicks(40);
         int inbound = scan("ladder");
         server.runOnServer(s -> check(sortie().status().contains("急撤 Crew6"), "corner named before sweep"));
@@ -168,8 +190,12 @@ public final class LampCheck implements FabricClientGameTest {
         client.runOnClient(mc -> mc.setCameraEntity(mc.player));
         client.waitTicks(20);
         int approach = scan("approach");
+        System.out.println("[lamp14] scripted sweep extracted frames=" + (frames-firstFrame)
+                + " elapsedMs=" + (System.nanoTime()-start)/1_000_000);
         check(inbound > 0 && street > 0 && back > 0 && approach > 0, "incoming at both rescues");
         server.runOnServer(s -> {
+            pursuitTick = 0;
+            check(hitInLight, "attacker and hanging target lit at impact");
             var hanger = crew.get(4).player();
             check(lit(4) && hanger.getHealth() < 20 && hanger.getLastHurtByMob() instanceof Zombie,
                     "wounded hanger under light, last attacker a zombie");
@@ -227,9 +253,16 @@ public final class LampCheck implements FabricClientGameTest {
             var target = crew.get(name.equals("corner") ? 5 : 4).player();
             int incoming = (int) lit.stream().filter(z -> z.isAlive() && z.getTarget() == target
                     && z.distanceToSqr(target.getX(), target.getY(), target.getZ()) <= 36).count();
+            // Reproject only the present beam over live footing. This excludes old
+            // openings, camera cropping and depth rejection. It does not count mobs.
+            var sweep = new FogField();
+            sweep.receive(Chase.OVERWORLD.after(pursuitTick), sortie().beam());
+            int ranks = FogClient.drawRanks(sweep, s.overworld(), new YardQuake(false).center(), new ArrayList<>());
             System.out.println("[lamp14] " + name + " hp=" + crew.get(4).player().getHealth() + "/" +
                     crew.get(5).player().getHealth() + " zombies=" + all.size() + " lit=" + lit.size()
-                    + " incoming=" + incoming + " locations=" + lit.stream().map(z -> z.blockPosition().toShortString()).toList());
+                    + " incoming=" + incoming + " distantCandidates=" + ranks + " locations=" + lit.stream().map(z -> z.blockPosition().toShortString()).toList());
+            if (name.equals("corner") || name.equals("ridge")) check(ranks > 0, "distant line on " + name);
+            else check(ranks == 0, "real mobs only in ladder beam");
             return incoming;
         });
     }
