@@ -33,6 +33,7 @@ public final class CampaignCheck implements FabricClientGameTest {
     private TestServerContext server;
     private Sortie aircraft;
     private UUID id;
+    private final boolean retreat = Boolean.getBoolean("mcblack.retreat");
     private volatile String hud = "";
     private Map<BlockPos, BlockState> built;
     private static final BlockPos BARREL = new BlockPos(-1, 0, -3);
@@ -57,23 +58,12 @@ public final class CampaignCheck implements FabricClientGameTest {
                 client.waitFor(mc -> mc.level.players().size() == 7, 120);
                 command("start");
                 client.waitTicks(12);
-                assemble();
-                takeoff();
-                nether();
-                wide(145);
-                skipNarrow();
-                descend();
-                click(3, 1, 1);
-                perish();
-                wide(465);
-                descend();
-                click(-3, 2, 1);
-                click(0, 3, 0);
-                client.getInput().lookAt(0, -35);
-                client.waitTicks(62);
-                capture("opened");
-                returnToDeck();
-                cross(true);
+                server.runOnServer(s -> {
+                    aircraft = BlackEscape.current();
+                    aircraft.player(id).setGameMode(GameType.SURVIVAL);
+                });
+                if (retreat) retreatTest();
+                else campaign();
             } finally {
                 server.runOnServer(s -> {
                     crew.forEach(bot -> bot.disconnect(s));
@@ -85,11 +75,27 @@ public final class CampaignCheck implements FabricClientGameTest {
     }
 
 
+    private void campaign() {
+        assemble();
+        takeoff();
+        nether();
+        wide(145);
+        skipNarrow();
+        descend();
+        click(3, 1, 1);
+        perish();
+        wide(465);
+        descend();
+        click(-3, 2, 1);
+        click(0, 3, 0);
+        client.getInput().lookAt(0, -35);
+        client.waitTicks(62);
+        capture("opened");
+        returnToDeck();
+        cross(true);
+    }
+
     private void assemble() {
-        server.runOnServer(s -> {
-            aircraft = BlackEscape.current();
-            aircraft.player(id).setGameMode(GameType.SURVIVAL);
-        });
         var panel = new BlockPos(-2, 160, -2);
         var input = client.getInput();
         input.lookAt(panel);
@@ -192,7 +198,8 @@ public final class CampaignCheck implements FabricClientGameTest {
             var level = aircraft.level;
             check(level == s.getLevel(destination) && BlackEscape.current() == aircraft, "original aircraft");
             check(f.crew().equals(aboard) && aircraft.blocks.equals(built), "unchanged local crew and platform");
-            check(aircraft.cargo.get(BARREL).countItem(Items.COAL) == 11, "barrel contents");
+            var box = aircraft.cargo.get(BARREL);
+            check(retreat ? box.isEmpty() : box.countItem(Items.COAL) == 11, "barrel contents");
             check(aircraft.ladder.deployed() && aircraft.ladder.length() > 15, "lost ladder");
             for (var uuid : aboard.keySet()) {
                 var player = aircraft.player(uuid);
@@ -215,7 +222,8 @@ public final class CampaignCheck implements FabricClientGameTest {
             for (var pos : BlockPos.betweenClosed(from, through)) {
                 if (!level.getBlockState(pos).isAir()) throw new AssertionError("exit obstruction " + pos);
             }
-            log("same aircraft, " + count + " projections, 7 ACKs, 11 coal, ladder foot " + aircraft.ladder.foot()
+            log("same aircraft, " + count + " projections, 7 ACKs, " + box.countItem(Items.COAL)
+                    + " coal, ladder foot " + aircraft.ladder.foot()
                     + ", clear " + from + " to " + through + ", " + aircraft.status());
             source = null;
         });
@@ -230,7 +238,7 @@ public final class CampaignCheck implements FabricClientGameTest {
                     rung |= block.is(Blocks.BIRCH_PLANKS);
                 }
             }
-            return plank && rung;
+            return (retreat || plank) && rung;
         }), "client cannot see plank and ladder");
     }
 
@@ -430,6 +438,92 @@ public final class CampaignCheck implements FabricClientGameTest {
         client.waitTicks(7);
         log("back on board " + hud);
         check(hud.contains("7/7") && hud.contains("3/3"), hud);
+    }
+
+    // Separate world. A detachable wooden extension or the coal from the main trip
+    // would let the crew rescue the aircraft and would correctly prevent a retreat.
+    private void retreatTest() {
+        command("assemble");
+        takeoff();
+        server.runOnServer(s -> {
+            aircraft = BlackEscape.current();
+            built = Map.copyOf(aircraft.blocks);
+            var before = aircraft.flight.position();
+            aircraft.flight.relocate(new Flight.Point(.5, 75, 392.5));
+            check(aircraft.transfer(s.getLevel(Level.NETHER), before), "fixture transfer to Nether");
+        });
+        client.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.NETHER && mc.level.players().size() == 7, 1200);
+        client.waitTicks(25);
+        stagePlacer(1);
+        click(3, 1, 0);
+        retreat(1);
+        stagePlacer(2);
+        click(-3, 2, 1);
+        click(0, 3, 0);
+        retreat(3);
+        // No fresh pearls. Approach again with the exact crew who returned to the entrance.
+        server.runOnServer(s -> {
+            crew.getFirst().command(s, "pilot");
+            crew.get(1).command(s, "copilot");
+            crew.getFirst().player().setYRot(0);
+            crew.getFirst().verticalInput(true, false);
+        });
+        client.waitTicks(68);
+        server.runOnServer(s -> {
+            crew.getFirst().verticalInput(false, false);
+            check(aircraft.flight.airborne(), "relaunch on reserve");
+            aircraft.flight.holdAt(new Flight.Point(.5, 75, 532.5));
+            crew.getFirst().command(s, "ladder");
+        });
+        client.waitTicks(20);
+        cross(true);
+    }
+
+    private void stagePlacer(int pearls) {
+        server.runOnServer(s -> {
+            aircraft.flight.holdAt(PICKUP);
+            aircraft.cargo.get(BARREL).setItem(0, new ItemStack(Items.DIAMOND, 3));
+        });
+        client.waitTicks(12);
+        command("leave");
+        server.runOnServer(s -> {
+            var p = aircraft.player(id);
+            p.teleportTo(.5, 60, 545.5);
+            p.getInventory().setItem(8, new ItemStack(Items.ENDER_PEARL, pearls));
+        });
+        client.waitTicks(12);
+        client.getInput().pressKey(o -> o.keyHotbarSlots[8]);
+        client.waitTicks(4);
+    }
+
+    private void retreat(int pearls) {
+        server.runOnServer(s -> {
+            var f = aircraft.flight;
+            check(f.aboard() == 6 && aircraft.cargo.get(BARREL).countItem(Items.DIAMOND) == 3, "loaded before retreat");
+            for (var p : aircraft.level.players()) {
+                p.getInventory().clearContent();
+                p.setGameMode(GameType.SURVIVAL);
+            }
+            f.restart(0);
+            for (int i = 0; i < 6000; i++) aircraft.pursuit.advance(Chase.NETHER, true);
+            check(aircraft.pursuit.inFog(f.position()), "staged in Nether fog");
+            aircraft.tick();
+            check(BlackEscape.current() == aircraft && aircraft.level == s.getLevel(Level.NETHER)
+                    && f.position().equals(new Flight.Point(.5, 75, .5)), "original aircraft at Nether entry");
+            check(f.aboard() == 7 && f.fuelHeat() == 16000 && aircraft.cargo.get(BARREL).isEmpty(),
+                    "lost reserves, 20 seconds of fuel to first wide platform, seven back on board");
+            check(aircraft.blocks.equals(built) && aircraft.status().contains(pearls + "/3"),
+                    "kept airframe and pearl progress");
+            for (var x : new int[]{3, -3, 0}) {
+                var state = aircraft.level.getBlockState(new BlockPos(x, 60, 547));
+                check(state.is(pearls == 3 || x == 3 ? Blocks.SEA_LANTERN : Blocks.CONCRETE.black()),
+                        "socket after retreat " + x);
+            }
+            log("retreat " + f.position() + " 3 diamonds lost, fuel " + f.fuelHeat() + ", sockets retained " + aircraft.status());
+        });
+        client.waitTicks(15);
+        check(hud.contains("7/7") && hud.contains(pearls + "/3"), hud);
+        capture("retreat-" + pearls);
     }
 
     private void observe(MinecraftServer s) {
