@@ -78,14 +78,19 @@ public final class Sortie implements Flight.Airspace {
         UUID id = player.getUUID();
         if (!flight.crew().containsKey(id) && !nearby(player)) return "请在地面走到直升机旁登机。";
         if (!flight.board(id, role)) return "席位已有人，请先协调换岗。";
-        if (!seat(player)) {
+        if (role == Flight.Role.CABIN) {
+            unseat(id);
+            var feet = flight.passenger(id);
+            player.teleportTo(feet.x(), feet.y(), feet.z());
+            DeckSync.stand(player, feet);
+        } else if (!seat(player)) {
             remove(id);
             return "未能登机，请在机旁重试。";
         }
         return switch (role) {
             case PILOT -> "空格启动或上升，Shift 中止或下降。WASD 平移，转头转向，松开悬停。/black board 交班。";
             case COPILOT -> "已在副驾，独立转头观察。/black board 换岗，/black leave 下机。";
-            case CABIN -> "已入舱。/black pilot 接手，/black leave 从侧门下机。";
+            case CABIN -> "已入舱。WASD 走动，Shift 防失足。/black pilot 接手，/black leave 离机。";
         };
     }
 
@@ -94,6 +99,7 @@ public final class Sortie implements Flight.Airspace {
         FlightPiece anchor = seats.get(id);
         Flight.Point feet = flight.passenger(id);
         if (anchor == null || anchor.isRemoved()) {
+            DeckSync.send(player, null);
             player.teleportTo(level, feet.x(), feet.y(), feet.z(), Set.of(), (float) flight.yaw(), 0, true);
             anchor = new FlightPiece(level);
             anchor.carry(player, feet);
@@ -107,6 +113,11 @@ public final class Sortie implements Flight.Airspace {
 
     void remove(UUID id) {
         flight.remove(id);
+        DeckSync.send(player(id), null);
+        unseat(id);
+    }
+
+    private void unseat(UUID id) {
         FlightPiece seat = seats.remove(id);
         if (seat != null) {
             seat.ejectPassengers();
@@ -146,13 +157,28 @@ public final class Sortie implements Flight.Airspace {
         render();
         for (UUID id : List.copyOf(flight.crew().keySet())) {
             ServerPlayer passenger = player(id);
-            if (passenger == null || !seat(passenger)) remove(id);
+            if (passenger == null) remove(id);
+            else if (flight.walking(id)) walk(passenger);
+            else if (!seat(passenger)) remove(id);
         }
         if (ticks++ % 5 == 0 || flight.signal()) {
             var text = Component.literal(status());
             for (UUID id : flight.crew().keySet()) player(id).sendOverlayMessage(text);
         }
         sound();
+    }
+
+    private void walk(ServerPlayer passenger) {
+        UUID id = passenger.getUUID();
+        Input keys = passenger.getLastClientInput();
+        var local = flight.walk(id, axis(keys.forward(), keys.backward()), axis(keys.left(), keys.right()),
+                passenger.getYRot(), keys.shift(), (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
+        var feet = flight.world(local.x(), local.y(), local.z());
+        if (flight.walking(id)) DeckSync.stand(passenger, feet);
+        else {
+            DeckSync.send(passenger, null);
+            passenger.teleportTo(feet.x(), feet.y(), feet.z());
+        }
     }
 
     private static int axis(boolean positive, boolean negative) {

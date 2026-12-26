@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.beijong.mcblack.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["DisplayAccess", "BlockDisplayAccess", "ControlMixin", "BuildMixin"],
+  "mixins": ["DisplayAccess", "BlockDisplayAccess", "ControlMixin", "BuildMixin", "DeckMovementMixin"],
   "injectors": { "defaultRequire": 1 }
 }
