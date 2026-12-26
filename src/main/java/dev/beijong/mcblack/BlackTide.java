@@ -10,6 +10,14 @@ public record BlackTide(long tick, double frontZ, double crestY) {
         return crestY + .95 * surge + .65 * curl - 2.5 * Math.max(0, edge);
     }
 
+    public record Hit(double x, double y, double z) {}
+
+    @FunctionalInterface
+    public interface Scene {
+        /** The nearest blocking face between the lamp and the point, or null in open air. */
+        Hit trace(Beam lamp, double x, double y, double z);
+    }
+
     /** Both upright and oblique beams are measured perpendicular to the lamp's axis. */
     public record Beam(double x, double y, double z, double dx, double dy, double dz) {
         static final int RANGE = 64;
@@ -28,6 +36,10 @@ public record BlackTide(long tick, double frontZ, double crestY) {
 
         public boolean contains(double px, double py, double pz) {
             return radial(px, py, pz) <= 1;
+        }
+
+        public boolean lit(Scene scene, double px, double py, double pz) {
+            return contains(px, py, pz) && scene.trace(this, px, py, pz) == null;
         }
 
         double radial(double px, double py, double pz) {

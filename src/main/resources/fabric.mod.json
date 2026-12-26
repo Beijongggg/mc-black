@@ -5,7 +5,7 @@
   "name": "黑雾逃生",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.beijong.mcblack.BlackEscape"]
+    "main": ["dev.beijong.mcblack.BlackEscape", "dev.beijong.mcblack.FogSync"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

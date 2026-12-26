@@ -27,4 +27,14 @@ class BlackTideTest {
         assertTrue(turned.contains(0, 1, 13));
         assertFalse(turned.contains(0, 1, 0));
     }
+
+    @Test void wallInTheBeamKeepsTheBackAlleyDark() {
+        var side = new BlackTide.Beam(0, 5, 0, 0, -1, 1);
+        BlackTide.Scene wall = (lamp, x, y, z) -> {
+            if (z < 3) return null;
+            return new BlackTide.Hit(x * 3 / z, 5 + (y - 5) * 3 / z, 3);
+        };
+        assertTrue(side.lit(wall, 0, 3, 2));
+        assertFalse(side.lit(wall, 0, 1, 4));
+    }
 }
