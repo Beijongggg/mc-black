@@ -13,7 +13,7 @@ work=$(mktemp -d "$PWD/build/campaign21.XXXXXXXX")
 echo "[campaign21] $revision $work"
 git archive "$revision" -- build.gradle settings.gradle gradle.properties gradle gradlew src | tar -x -C "$work"
 checks="$work/src/client/java/dev/beijong/mcblack"
-cp tools/campaign21/CampaignCheck.java "$checks/"
+cp tools/campaign21/CampaignCheck.java tools/gates/GateBoarding.java "$checks/"
 sed 's/package dev.beijong.mcblack.checks;/package dev.beijong.mcblack;/' tools/flight8/ScriptCrew.java > "$checks/ScriptCrew.java"
 cd "$work"
 jq '.entrypoints["fabric-client-gametest"] = ["dev.beijong.mcblack.CampaignCheck"]' src/main/resources/fabric.mod.json > check.json

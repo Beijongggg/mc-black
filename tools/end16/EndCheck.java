@@ -13,8 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.entity.player.Input;
-import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -119,12 +117,10 @@ public final class EndCheck implements FabricClientGameTest {
         check(hud.contains("末地门") && hud.contains("宽台") && hud.contains("0/3"), hud);
     }
 
-    private static final Flight.Point PICKUP = new Flight.Point(3.5, 74, 544.5);
-
     private void install() {
         server.runOnServer(s -> {
             var f = aircraft.flight;
-            f.holdAt(PICKUP);
+            f.holdAt(GateBoarding.PICKUP);
             var placer = aircraft.player(id);
             placer.getInventory().setItem(4, new ItemStack(Items.ENDER_PEARL, 4));
             // The client has the first cabin spot. Shorten the walk to the doorway.
@@ -182,48 +178,12 @@ public final class EndCheck implements FabricClientGameTest {
     private double entryYaw, exitYaw;
 
     private void pilot(boolean forward) {
-        var input = new Input(forward, false, false, false, false, false, false);
-        crew.getFirst().player().connection.handlePlayerInput(new ServerboundPlayerInputPacket(input));
-    }
-
-    private void blocked(boolean hanging) {
-        server.runOnServer(s -> pilot(true));
-        client.waitTicks(25);
-        server.runOnServer(s -> {
-            pilot(false);
-            var f = aircraft.flight;
-            log("held hanging=" + hanging + " " + f.position() + " " + aircraft.status());
-            check(aircraft.level.dimension() == Level.NETHER && f.position().z() >= 549.8 && f.position().z() < 550.5,
-                    "six held at gate");
-            check(aircraft.status().contains("还差1人") && f.aboard() == 6 && aircraft.climbing(id) == hanging,
-                    "missing one");
-            f.holdAt(PICKUP);
-            // A discontinuous reset excites the old swing. Lower a fresh line after returning.
-            if (!hanging) {
-                crew.getFirst().command(s, "haul");
-                crew.getFirst().command(s, "ladder");
-            }
-        });
-        client.waitTicks(10);
+        GateBoarding.fly(crew.getFirst(), forward);
     }
 
     private void crossing() {
-        blocked(false);
-        server.runOnServer(s -> {
-            var foot = aircraft.ladder.foot();
-            log("ladder foot " + foot);
-            aircraft.player(id).teleportTo(foot.x(), 60, foot.z());
-        });
-        client.waitTicks(5);
-        var input = client.getInput();
-        input.lookAt(-90, -50);
-        input.holdKeyFor(o -> o.keyJump, 16);
-        client.waitTicks(5);
-        check(server.computeOnServer(s -> aircraft.climbing(id)), "grabbed rope from frame");
-        capture("hanging");
-        blocked(true);
-        input.holdKeyFor(o -> o.keyJump, 73);
-        client.waitTicks(8);
+        new GateBoarding(client, server, aircraft, id, crew.getFirst(), EndCheck::log)
+                .returnToDeck(-90, -50, () -> capture("hanging"));
         server.runOnServer(s -> {
             check(aircraft.flight.aboard() == 7 && !aircraft.climbing(id), "back on deck");
             aboard = Map.copyOf(aircraft.flight.crew());
@@ -234,7 +194,7 @@ public final class EndCheck implements FabricClientGameTest {
         server.runOnServer(s -> pilot(false));
         client.waitFor(mc -> mc.level != null && mc.level.players().size() == 7, 300);
         client.waitTicks(20);
-        input.lookAt(0, 10);
+        client.getInput().lookAt(0, 10);
         capture("exit");
         server.runOnServer(s -> {
             var level = aircraft.level;

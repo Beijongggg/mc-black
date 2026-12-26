@@ -11,13 +11,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
@@ -222,8 +220,7 @@ public final class CampaignCheck implements FabricClientGameTest {
     private double entryYaw, exitYaw;
 
     private void pilot(boolean forward) {
-        var input = new Input(forward, false, false, false, false, false, false);
-        crew.getFirst().player().connection.handlePlayerInput(new ServerboundPlayerInputPacket(input));
+        GateBoarding.fly(crew.getFirst(), forward);
     }
 
     private ServerLevel source;
@@ -375,7 +372,7 @@ public final class CampaignCheck implements FabricClientGameTest {
     private void descend() {
         server.runOnServer(s -> {
             var f = aircraft.flight;
-            f.holdAt(PICKUP);
+            f.holdAt(GateBoarding.PICKUP);
             // The collector returned to the first cabin spot. Walk to the right sill.
             for (int i = 0; i < 15; i++) f.walk(id, 0, -1, 0, false,
                     (x, y, z) -> aircraft.blocks.containsKey(new BlockPos(x, y, z)));
@@ -453,44 +450,9 @@ public final class CampaignCheck implements FabricClientGameTest {
         });
     }
 
-    private void blocked(boolean hanging) {
-        server.runOnServer(s -> pilot(true));
-        client.waitTicks(25);
-        server.runOnServer(s -> {
-            pilot(false);
-            var f = aircraft.flight;
-            log("held hanging=" + hanging + " " + f.position() + " " + aircraft.status());
-            check(aircraft.level.dimension() == Level.NETHER && f.position().z() >= 549.8 && f.position().z() < 550.5,
-                    "six held at gate");
-            check(aircraft.status().contains("还差1人") && f.aboard() == 6 && aircraft.climbing(id) == hanging,
-                    "missing one");
-            f.holdAt(PICKUP);
-            // A discontinuous reset excites the old swing. Lower a fresh line after returning.
-            if (!hanging) {
-                crew.getFirst().command(s, "haul");
-                crew.getFirst().command(s, "ladder");
-            }
-        });
-        client.waitTicks(10);
-    }
-
     private void returnToDeck() {
-        blocked(false);
-        server.runOnServer(s -> {
-            var foot = aircraft.ladder.foot();
-            log("ladder foot " + foot);
-            aircraft.player(id).teleportTo(foot.x(), 60, foot.z());
-        });
-        client.waitTicks(5);
-        var input = client.getInput();
-        input.lookAt(8, 50);
-        input.holdKeyFor(o -> o.keyJump, 16);
-        client.waitTicks(5);
-        check(server.computeOnServer(s -> aircraft.climbing(id)), "grabbed rope from frame");
-        capture("hanging");
-        blocked(true);
-        input.holdKeyFor(o -> o.keyJump, 73);
-        client.waitTicks(8);
+        new GateBoarding(client, server, aircraft, id, crew.getFirst(), CampaignCheck::log)
+                .returnToDeck(8, 50, () -> capture("hanging"));
         server.runOnServer(s -> {
             check(aircraft.flight.aboard() == 7 && !aircraft.climbing(id), "back on deck");
         });
@@ -566,7 +528,7 @@ public final class CampaignCheck implements FabricClientGameTest {
 
     private void stagePlacer(int pearls) {
         server.runOnServer(s -> {
-            aircraft.flight.holdAt(PICKUP);
+            aircraft.flight.holdAt(GateBoarding.PICKUP);
             aircraft.cargo.get(BARREL).setItem(0, new ItemStack(Items.DIAMOND, 3));
         });
         client.waitTicks(12);
