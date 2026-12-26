@@ -41,6 +41,17 @@ public final class ReviveCheck implements FabricClientGameTest {
                     for (int i = 1; i <= 6; i++) crew.add(ScriptCrew.join(s, i));
                     p.setGameMode(GameType.SURVIVAL);
                     command(p, "start");
+                    var rotor = new BlockPos(8, 164, 0);
+                    s.overworld().setBlock(rotor, Blocks.BARREL.defaultBlockState(), 2);
+                    BlackEscape.placed(p, rotor);
+                    ((net.minecraft.world.Container) s.overworld().getBlockEntity(rotor))
+                            .setItem(0, new ItemStack(Items.COAL));
+                    s.overworld().setBlock(new BlockPos(-2, 159, -2), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+                    for (int z = -2; z <= -1; z++) {
+                        var stone = new BlockPos(-3, 159, z);
+                        s.overworld().setBlock(stone, Blocks.STONE.defaultBlockState(), 2);
+                        BlackEscape.placed(p, stone);
+                    }
                     command(p, "assemble");
                     command(p, "pilot");
                     for (var mate : crew) mate.command(s, "board");
@@ -113,12 +124,16 @@ public final class ReviveCheck implements FabricClientGameTest {
                     check(flight.fuelHeat() == 3000 && mechanic.getMainHandItem().isEmpty(), "one plank burned once");
                     mission.tick();
                     check(flight.position().equals(site), "refuelled in place");
+                    var hidden = new BlockPos(-2, -1, -2);
+                    var rotor = mission.cargo.get(new BlockPos(8, 4, 0));
+                    check(rotor.countItem(Items.COAL) == 1 && mission.blocks.get(hidden).is(Blocks.OAK_PLANKS)
+                            && Deck.canDetach(mission.blocks.keySet(), hidden), "only inaccessible fuel remains");
                     flight.restart(0);
                     crew.getLast().command(s, "leave");
                     for (int i = 0; i < 5 && flight.fuelHeat() == 0; i++) mission.tick();
                     check(flight.position().equals(new Flight.Point(.5, 160, .5)) && flight.aboard() == 7
                             && mission == BlackEscape.current(), "same aircraft and seven back at entry");
-                    check(cargo.isEmpty() && !mission.pursuit.inFog(site) && flight.fuelHeat() == 27 * 800,
+                    check(cargo.isEmpty() && rotor.isEmpty() && !mission.pursuit.inFog(site) && flight.fuelHeat() == 27 * 800,
                             "reserves lost, first yard fuel only, pursuit reset");
                     command(mechanic, "pilot");
                     for (int i = 0; i < 60; i++)

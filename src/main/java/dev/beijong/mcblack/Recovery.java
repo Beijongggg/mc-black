@@ -83,15 +83,15 @@ final class Recovery {
             if (player.level() == sortie.level && (fuel(player.getInventory()) || burns(player.containerMenu.getCarried())))
                 return player.getScoreboardName() + " 携有燃料。";
         }
-        if (sortie.cargo.values().stream().anyMatch(this::fuel)) return "请从机上公共箱取燃料。";
+        if (sortie.cargo.entrySet().stream().anyMatch(e -> fuel(e.getValue()) && sortie.deck.reachable(e.getKey()))) return "请从机上公共箱取燃料。";
         for (var part : sortie.blocks.keySet())
-            if (sortie.deck.emergencyPlank(part)) return "空手瞄准木平台末端用 /black cut。";
+            if (sortie.deck.emergencyPlank(part) && sortie.deck.reachable(part)) return "空手瞄准木平台末端用 /black cut。";
         if (team.stream().anyMatch(p -> p.level() == sortie.level && tools(p.getInventory()))
-                || sortie.cargo.values().stream().anyMatch(this::tools)) {
+                || sortie.cargo.entrySet().stream().anyMatch(e -> tools(e.getValue()) && sortie.deck.reachable(e.getKey()))) {
             for (var part : sortie.blocks.entrySet()) {
                 var state = part.getValue();
                 if (!state.hasBlockEntity() && burns(new ItemStack(state.getBlock()))
-                        && Deck.canDetach(sortie.blocks.keySet(), part.getKey()))
+                        && Deck.canDetach(sortie.blocks.keySet(), part.getKey()) && sortie.deck.reachable(part.getKey()))
                     return "用斧或镐拆取 " + state.getBlock().getName().getString() + "。";
             }
         }
