@@ -10,6 +10,11 @@ final class Exposure {
 
     int ticks() { return ticks; }
 
+    String warning(String name, boolean lit) {
+        if (ticks < 60) return "";
+        return (lit ? " §e灯下急撤 " : grace > 0 ? " §6回雾急撤 " : " §c急撤 ") + name;
+    }
+
     Effect step(boolean immersed, boolean lit) {
         if (!immersed) {
             ticks = grace = 0;

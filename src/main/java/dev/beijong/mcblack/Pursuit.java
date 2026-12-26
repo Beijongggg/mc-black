@@ -37,6 +37,21 @@ final class Pursuit {
         return tide != null && tide.height(position.x(), position.z()) >= position.y();
     }
 
+    String warning(ServerLevel level, BlackTide.Beam lamp) {
+        ServerPlayer worst = null;
+        Exposure danger = null;
+        for (var player : level.players()) {
+            var risk = survivors.get(player.getUUID());
+            if (risk != null && (danger == null || risk.ticks() > danger.ticks())) {
+                worst = player;
+                danger = risk;
+            }
+        }
+        if (worst == null) return "";
+        return danger.warning(worst.getName().getString(),
+                FogSync.lit(level, lamp, worst.getX(), worst.getY()+1, worst.getZ()));
+    }
+
     void tick(Sortie sortie, BlackTide.Beam lamp) {
         tick(sortie.level, sortie.flight.position(), !sortie.blocks.isEmpty(), lamp);
     }

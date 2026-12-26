@@ -37,6 +37,7 @@ public final class Plan {
                 g.setColor(new Color(Preview.material(part.block())));
                 g.fillRect(x, z, CELL - 1, CELL - 1);
                 if (part.block().equals("barrel")) label(g, "桶", x + 4, z + 20, 17, PAPER);
+                if (part.block().equals("redstone_lamp")) label(g, "灯", x + 4, z + 20, 17, PAPER);
                 if (part.block().equals("crafting_table")) label(g, "台", x + 4, z + 20, 17, Color.BLACK);
                 if (part.block().equals("lodestone")) label(g, "磁", x + 3, z + 21, 19, PAPER);
                 if (part.block().equals("iron_block")) label(g, "铁", x + 3, z + 21, 19, Color.BLACK);
@@ -45,13 +46,13 @@ public final class Plan {
             }
         }
         String[] blocks = {"lodestone", "iron_block", "red_concrete", "white_concrete", "gray_concrete",
-                "black_concrete", "yellow_concrete", "sea_lantern", "barrel", "crafting_table"};
-        String[] names = {"磁石", "铁块", "红色混凝土", "白色混凝土", "灰色混凝土", "黑色混凝土", "黄色混凝土", "海晶灯", "木桶", "工作台"};
+                "black_concrete", "yellow_concrete", "sea_lantern", "barrel", "crafting_table", "redstone_lamp"};
+        String[] names = {"磁石", "铁块", "红色混凝土", "白色混凝土", "灰色混凝土", "黑色混凝土", "黄色混凝土", "海晶灯", "木桶", "工作台", "红石灯"};
         label(g, "初始用料   /   " + Airframe.parts().size() + " 格", 1500, 196, 26, PAPER);
         for (int i = 0; i < blocks.length; i++) {
             String block = blocks[i];
             long count = Airframe.parts().stream().filter(p -> p.block().equals(block)).count();
-            int y = 258 + 51 * i;
+            int y = 258 + 45 * i;
             g.setColor(new Color(Preview.material(block)));
             g.fillRect(1500, y - 25, 28, 28);
             label(g, names[i], 1550, y, 23, PAPER);

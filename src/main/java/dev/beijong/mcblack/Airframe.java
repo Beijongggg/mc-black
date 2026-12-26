@@ -27,7 +27,7 @@ public final class Airframe {
         layer(parts, 0, 3, "R...R");
         layer(parts, 1, -10,
                 "R", "WWRWW", "R", "W", "R", "RRR", "RRR", "WWWWW", "W...W");
-        layer(parts, 1, 3, "D...D");
+        layer(parts, 1, 3, "S...D");
         layer(parts, 2, -10, "W");
         layer(parts, 2, -3,
                 "RRRRR", "WRRRW", "WRRRW", "WWRWW", "WWRWW", "WWWWW", "W...W");
@@ -61,6 +61,7 @@ public final class Airframe {
                     case 'D' -> "gray_concrete";
                     case 'B' -> "black_concrete";
                     case 'L' -> "sea_lantern";
+                    case 'S' -> "redstone_lamp";
                     default -> throw new IllegalArgumentException(row);
                 };
                 parts.add(new Part(block, i - row.length() / 2, y, z));

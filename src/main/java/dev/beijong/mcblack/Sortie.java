@@ -19,7 +19,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /** One server session, one airframe. All input, seating, world changes and HUD updates run on the server thread. */
 public final class Sortie implements Flight.Airspace {
@@ -36,6 +38,7 @@ public final class Sortie implements Flight.Airspace {
     private final Set<UUID> welcomed = new HashSet<>();
     private final Map<BlockPos, FlightPiece> projections = new HashMap<>();
     private final Map<UUID, FlightPiece> seats = new HashMap<>();
+    private static final BlockPos LAMP = new BlockPos(-2, 1, 3);
     private double rotorAngle;
     private int ticks;
 
@@ -103,9 +106,30 @@ public final class Sortie implements Flight.Airspace {
         }
         return switch (role) {
             case PILOT -> "空格启动或上升，Shift 中止或下降。WASD 平移，转头转向，松开悬停。/black board 交班。";
-            case COPILOT -> "已在副驾，独立转头观察。/black board 换岗，/black leave 下机。";
+            case COPILOT -> "副驾用 /black lamp 开关探照灯，转头瞄准，开灯油耗 +30%。/black board 换岗。";
             case CABIN -> "已入舱。WASD 走动，Shift 防失足。/black pilot 接手，/black leave 离机。";
         };
+    }
+
+    String lamp(ServerPlayer player) {
+        var id = player.getUUID();
+        if (!id.equals(flight.copilot()) || player.level() != level || !player.isAlive()
+                || player.isSpectator() || player.getVehicle() != seats.get(id))
+            return "请先坐上副驾，再操作探照灯。";
+        if (!blocks.containsKey(LAMP) || !blocks.get(LAMP).is(Blocks.REDSTONE_LAMP))
+            return "探照灯缺失。请在副驾前柱装回红石灯。";
+        if (!flight.lampOn() && (blocks.containsKey(LAMP.west()) || blocks.containsKey(LAMP.west().north())
+                || blocks.containsKey(LAMP.west().north().below())))
+            return "右舷有方块挡住灯或探身位置。";
+        if (!flight.lamp(id, !flight.lampOn())) return "请先加油。";
+        return flight.lampOn() ? "探照灯开启，油耗 +30%。朝右下方转头扫灯。" : "探照灯关闭。";
+    }
+
+    BlackTide.Beam beam() {
+        var copilot = player(flight.copilot());
+        if (copilot == null || !flight.lampOn()) return null;
+        var aim = copilot.getLookAngle();
+        return flight.beam(aim.x, aim.y, aim.z);
     }
 
     private boolean seat(ServerPlayer player) {
@@ -209,13 +233,17 @@ public final class Sortie implements Flight.Airspace {
         if (blocks.isEmpty()) return "待装配。空手右键磁石或 /black assemble。";
         String phase = flight.fuelHeat() == 0 ? (flight.airborne() ? "下沉" : "停机")
                 : flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
+        String warning = flight.lampOn() ? pursuit.warning(level, beam()) : "";
         return (level.dimension() == Level.NETHER ? GateRoute.END : GateRoute.NETHER).hud(flight, phase)
-                + (level.dimension() == Level.OVERWORLD ? Supplies.markers(flight) : "");
+                + (flight.lampOn() ? " §e灯+30%" : "")
+                + (!warning.isEmpty() ? warning : level.dimension() == Level.OVERWORLD ? Supplies.markers(flight) : "");
     }
 
     void tick() {
-        pursuit.tick(this, null);
-        if (blocks.isEmpty()) return;
+        if (blocks.isEmpty()) {
+            pursuit.tick(this, null);
+            return;
+        }
         for (UUID id : List.copyOf(flight.crew().keySet())) {
             var player = player(id);
             if (player == null || !player.isAlive() || player.isSpectator()) remove(id);
@@ -248,6 +276,7 @@ public final class Sortie implements Flight.Airspace {
             else if (flight.walking(id)) DeckSync.stand(passenger, flight.passenger(id), deck);
             else if (!seat(passenger)) remove(id);
         }
+        pursuit.tick(this, beam());
         if (ticks++ % 5 == 0 || flight.signal()) updateHud();
         sound();
     }
@@ -301,12 +330,15 @@ public final class Sortie implements Flight.Airspace {
                 piece = new FlightPiece(level);
                 piece.block(part.getValue());
             }
+            if (offset.equals(LAMP) && part.getValue().is(Blocks.REDSTONE_LAMP))
+                piece.block(part.getValue().setValue(BlockStateProperties.LIT, flight.lampOn()));
             piece.show(flight.position(), offset, offset.getY() == 4 ? rotor : body);
             if (spawn && level.addFreshEntity(piece)) projections.put(offset, piece);
         }
     }
 
     void detach(BlockPos part) {
+        if (part.equals(LAMP) && flight.lampOn()) flight.lamp(flight.copilot(), false);
         blocks.remove(part);
         var piece = projections.remove(part);
         if (piece != null) piece.discard();
