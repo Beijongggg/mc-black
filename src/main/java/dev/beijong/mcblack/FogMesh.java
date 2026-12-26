@@ -44,27 +44,63 @@ public final class FogMesh {
         return n + Integer.signum(n) * wide * wide / 6;
     }
 
+    // Smooth world-space value noise. Drift the samples, not the tide or its hit tests.
+    private static double ash(int x, int z) {
+        int h = x * 0x1f123bb5 + z * 0x5f356495;
+        h = (h ^ (h >>> 16)) * 0x45d9f3b;
+        return ((h ^ (h >>> 16)) & 65535) / 65535.;
+    }
+
+    private static double cloud(double x, double z) {
+        int i = (int)Math.floor(x), j = (int)Math.floor(z);
+        double u = x-i, v = z-j;
+        u *= u*(3-2*u);
+        v *= v*(3-2*v);
+        double a = (1-u)*ash(i,j) + u*ash(i+1,j);
+        double b = (1-u)*ash(i,j+1) + u*ash(i+1,j+1);
+        return (1-v)*a + v*b;
+    }
+
     private void surface(double cx, double cz) {
         final int radius = 39;
         var previous = new Vertex[2 * radius + 1];
+        var wisps = new Vertex[previous.length];
         var tide = field.tide();
         double time = tide.tick() * .05;
         for (int j = -radius; j <= radius; j++) {
             double z = cz + span(j);
             if (z > tide.frontZ() + 256) break;
             var row = new Vertex[previous.length];
+            var veil = new Vertex[previous.length];
             for (int i = 0; i < row.length; i++) {
                 double x = cx + span(i - radius);
                 double y = tide.height(x, z);
-                double ripple = Math.sin(.85 * x - .56 * z + 1.32 * time + y * .4);
-                double edge = clamp(1 - Math.abs(z - tide.frontZ()) * .14);
-                double ridge = clamp(.41 + .21 * (y - tide.crestY()) + .32 * ripple + .36 * edge);
-                int rgb = 0x050912 + (int)(ridge * ridge * 39) * 0x010101 + (int)(ridge * 13) * 0x0102;
-                double density = (.84 - .11 * ripple) * (1 - field.opening(scene, x, y, z));
-                double fade = clamp((98 - Math.max(Math.abs(x-cx), Math.abs(z-cz))) / 24);
-                row[i] = new Vertex(x, y, z, tint(rgb, density * fade));
+                double distance = Math.max(Math.abs(x-cx), Math.abs(z-cz));
+                double fade = clamp((98-distance)/24) * (1-field.opening(scene,x,y,z));
+                double edge = clamp(1-Math.abs(z-tide.frontZ())/6);
+                double broad = cloud(.104*x+4.2, .104*z-.14*time);
+                double billow = cloud(.28*x+2*broad+.08*time, .25*z-.43*time+broad);
+                double fleck = cloud(.62*x-1.6*billow, .56*z-.75*time+2*broad);
+                // Deep banks absorb light. Break the lit front into moving lobes
+                // and shadowed pockets instead of outlining each height wave.
+                double thickness = clamp(.52+.1*(y-tide.crestY())+.8*(broad-.5));
+                double light = clamp(.66*billow+.35*fleck+.34*edge-.25*thickness);
+                double scatter = light*light*(1-.5*clamp((distance-24)/50));
+                int rgb = 0x060a11 + (int)(scatter*53)*0x010101 + (int)(scatter*11)*0x0102;
+                double density = .89 + .09*thickness - .13*edge*fleck;
+                row[i] = new Vertex(x,y,z,tint(rgb,density*fade));
                 if (i > 0 && j > -radius) face(previous[i-1], row[i-1], row[i], previous[i]);
+
+                // Sparse ash curls share the exact optical opening of the bank below.
+                if (distance <= 26) {
+                    double curl = clamp((fleck+.62*billow+.22*edge-1.03)*2.5);
+                    double opacity = .32*curl*fade*clamp((26-distance)/6);
+                    veil[i] = new Vertex(x,y+.18+curl*.88,z,tint(0x617184,opacity));
+                    if (i > 0 && veil[i-1] != null && wisps[i] != null)
+                        face(wisps[i-1],veil[i-1],veil[i],wisps[i]);
+                }
             }
+            wisps = veil;
             previous = row;
         }
     }
@@ -183,9 +219,9 @@ public final class FogMesh {
         // The near aperture can graze the airframe. Form the bright rim only
         // after the light has travelled beyond the bulb's own radius.
         double depth = (hit.x()-lamp.x())*lamp.dx() + (hit.y()-lamp.y())*lamp.dy() + (hit.z()-lamp.z())*lamp.dz();
-        double rim = clamp(1 - Math.abs(radial - .94)*20) * clamp(depth / BlackTide.Beam.radius(0) - 1);
-        double glow = .44 - .26*radial + .49*rim;
-        int color = tint(rim > 0 ? 0xffebae : 0xffcf77, clamp((1 - radial)*25) * glow);
+        double rim = clamp(1 - Math.abs(radial - .89)*8) * clamp(depth / BlackTide.Beam.radius(0) - 1);
+        double glow = .45 - .27*radial + .085*rim;
+        int color = tint(0xffd17d, clamp((1 - radial)*13) * glow);
         return new Ray(x,y,z,pull(lamp,hit.x(),hit.y(),hit.z(),color));
     }
 
