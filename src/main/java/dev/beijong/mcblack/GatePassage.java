@@ -12,9 +12,11 @@ import net.minecraft.world.level.block.Blocks;
 
 /** One-way route in the reserved area of a fresh game world. */
 final class GatePassage {
-    private GateShow show;
+    private GateShow riftShow, ringShow;
+    private static final int CAVERN_START = 485;
+    private boolean exitTicket;
     private final EndGate ring = new EndGate();
-    private int coast = 485;
+    private int coast = CAVERN_START;
     private static final int END_LAST_ROW = -64;
     private int nextEndRow = -130;
     private int clearedThrough = -19;
@@ -24,7 +26,7 @@ final class GatePassage {
 
     String offer(Sortie sortie, ServerPlayer player, BlockPos socket, ItemStack hand) {
         var feet = player.blockPosition();
-        if (show == null || player.level() != sortie.level || !player.isAlive()
+        if (ringShow == null || player.level() != sortie.level || !player.isAlive()
                 || sortie.flight.crew().containsKey(player.getUUID()) || sortie.climbing(player.getUUID())
                 || !player.onGround() || Math.abs(feet.getX()) > 6 || feet.getY() != 60
                 || feet.getZ() < 542 || feet.getZ() >= 550 || !socket.closerToCenterThan(player.position(), 5))
@@ -39,7 +41,7 @@ final class GatePassage {
         var flight = sortie.flight;
         if (level.dimension() == Level.NETHER) {
             netherThrough(level, (int) flight.position().z() + 96);
-            approachRing(level, flight);
+            if (ringShow != null) ringShow.tick(GateRoute.END.distance(flight.position()), pearls(), ring.lit()::get);
             var end = level.getServer().getLevel(Level.END);
             var gate = GateRoute.END;
             if (end != null && gate.distance(flight.position()) <= 120) {
@@ -57,22 +59,12 @@ final class GatePassage {
         var gate = GateRoute.NETHER;
         double distance = gate.distance(flight.position());
         var nether = level.getServer().getLevel(Level.NETHER);
-        if (show == null) {
-            if (distance > 216) return;
-            // Clear two rows per tick on a normal approach. Finish immediately if the aircraft
-            // was placed directly in front of the gate, as in a short rehearsal.
-            int through = distance > 168 ? Math.min(18, nextApproach + 1) : 18;
-            for (; nextApproach <= through; nextApproach++) {
-                boolean atFrame = nextApproach >= -18;
-                var c = gate.center.offset(0, 0, nextApproach);
-                clear(level, atFrame ? c.offset(-22, -35, 0) : c.offset(-18, -10, 0),
-                        atFrame ? c.offset(22, 23, 0) : c.offset(18, 14, 0));
-            }
-            if (distance > 168) return;
-            show = GateShow.nether(level, gate.center);
-            if (nether != null) ticket(nether, gate.exit);
+        if (riftShow == null) return;
+        if (!exitTicket && distance <= 168 && nether != null) {
+            ticket(nether, gate.exit);
+            exitTicket = true;
         }
-        show.tick(distance, 0);
+        riftShow.tick(distance, 0);
         if (nether == null) {
             gate.enter(flight, previous, sortie.blocks.keySet(), false, advancing);
             return;
@@ -83,7 +75,7 @@ final class GatePassage {
         if (gate.enter(flight, previous, sortie.blocks.keySet(), true, advancing)) {
             ticket(nether, gate.exit); // the original ticket can expire during a rescue
             netherThrough(nether, 96);
-            if (sortie.transfer(nether, previous)) close();
+            if (sortie.transfer(nether, previous)) riftShow.close();
         }
     }
 
@@ -96,28 +88,38 @@ final class GatePassage {
         if (row == END_LAST_ROW) EndStage.build(end);
     }
 
-    private void approachRing(ServerLevel level, Flight flight) {
-        var gate = GateRoute.END;
-        double distance = gate.distance(flight.position());
-        if (show == null) {
-            if (distance > 260) return;
-            // Reserve the cavern once. Spread it across the last 100 blocks before the vista.
-            int through = distance > 168 ? Math.min(590, coast) : 590;
-            for (; coast <= through; coast++) {
-                clear(level, new BlockPos(-46, 50, coast), new BlockPos(46, 115, coast));
-                for (int x = -46; x <= 46; x++) {
-                    var surface = new BlockPos(x, 49, coast);
-                    int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-                    boolean edge = coast == 485 || coast == 590 || Math.abs(x) == 46;
-                    level.setBlock(surface.below(), Blocks.BASALT.defaultBlockState(), flags);
-                    level.setBlock(surface, (edge ? Blocks.BLACKSTONE : Blocks.LAVA).defaultBlockState(), flags);
-                }
+    // Build both approaches from the start of the session, including time spent modifying the aircraft.
+    // A staged jump to a gate only needs to finish that gate's remaining rows.
+    void prepare(ServerLevel level, Flight.Point position) {
+        if (level.dimension() == Level.END) return;
+        if (level.dimension() == Level.OVERWORLD && riftShow == null) {
+            var gate = GateRoute.NETHER;
+            int through = gate.distance(position) <= 216 ? 18 : Math.min(18, nextApproach + 1);
+            for (; nextApproach <= through; nextApproach++) {
+                boolean atFrame = nextApproach >= -18;
+                var c = gate.center.offset(0, 0, nextApproach);
+                clear(level, atFrame ? c.offset(-22, -35, 0) : c.offset(-18, -10, 0),
+                        atFrame ? c.offset(22, 23, 0) : c.offset(18, 14, 0));
             }
-            if (distance > 168) return;
-            netherThrough(level, 570);
-            show = GateShow.end(level, gate.center, pearls());
+            if (nextApproach > 18) riftShow = GateShow.nether(level, gate.center);
+            return;
         }
-        show.tick(distance, pearls(), ring.lit()::get);
+        if (ringShow != null) return;
+        var nether = level.getServer().getLevel(Level.NETHER);
+        if (nether == null) return;
+        var gate = GateRoute.END;
+        int through = level == nether && gate.distance(position) <= 260 ? 590 : coast;
+        for (; coast <= through; coast++) {
+            clear(nether, new BlockPos(-46, 50, coast), new BlockPos(46, 115, coast));
+            for (int x = -46; x <= 46; x++) {
+                var surface = new BlockPos(x, 49, coast);
+                int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+                boolean edge = coast == CAVERN_START || coast == 590 || Math.abs(x) == 46;
+                nether.setBlock(surface.below(), Blocks.BASALT.defaultBlockState(), flags);
+                nether.setBlock(surface, (edge ? Blocks.BLACKSTONE : Blocks.LAVA).defaultBlockState(), flags);
+            }
+        }
+        if (coast > 590) ringShow = GateShow.end(nether, gate.center, pearls());
     }
 
     private static void ticket(ServerLevel level, Flight.Point exit) {
@@ -127,7 +129,7 @@ final class GatePassage {
 
     /** Clear each slice once, before the supply sites or the End gate are built. */
     void netherThrough(ServerLevel level, int z) {
-        int end = Math.min(570, z);
+        int end = Math.min(CAVERN_START - 1, z); // the cavern is already clear, preserve its frame
         if (end <= clearedThrough) return;
         clear(level, new BlockPos(-18, 54, clearedThrough + 1), new BlockPos(18, 96, end));
         Supplies.nether(level, clearedThrough, end);
@@ -142,7 +144,7 @@ final class GatePassage {
     }
 
     void close() {
-        if (show != null) show.close();
-        show = null;
+        if (riftShow != null) riftShow.close();
+        if (ringShow != null) ringShow.close();
     }
 }

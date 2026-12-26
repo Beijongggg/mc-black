@@ -279,6 +279,7 @@ public final class Sortie implements Flight.Airspace {
     }
 
     void tick() {
+        gates.prepare(level, flight.position());
         if (blocks.isEmpty()) {
             pursuit.tick(this, null);
             respawnCrew();

@@ -502,6 +502,17 @@ public final class CampaignCheck implements FabricClientGameTest {
     // Separate world. A detachable wooden extension or the coal from the main trip
     // would let the crew rescue the aircraft and would correctly prevent a retreat.
     private void retreatTest() {
+        // Even a crew still modifying its airframe should have both structures waiting for it.
+        int begin = serverTicks;
+        client.waitFor(mc -> serverTicks - begin >= 180, 1200);
+        server.runOnServer(s -> {
+            check(s.overworld().getBlockState(new BlockPos(18, 145, 700)).is(Blocks.OBSIDIAN)
+                    && s.overworld().getBlockState(new BlockPos(18, 145, 699)).is(Blocks.SHROOMLIGHT),
+                    "Nether gate and red seam ready before takeoff");
+            check(s.getLevel(Level.NETHER).getBlockState(new BlockPos(0, 60, 547)).is(Blocks.CONCRETE.black()),
+                    "End ring sockets ready before takeoff");
+            log("both frames ready while the helicopter is still on the pad");
+        });
         command("assemble");
         takeoff();
         server.runOnServer(s -> {
@@ -584,6 +595,7 @@ public final class CampaignCheck implements FabricClientGameTest {
             aircraft.tick();
             check(BlackEscape.current() == aircraft && aircraft.level == s.getLevel(Level.NETHER)
                     && f.position().equals(new Flight.Point(.5, 75, .5)), "original aircraft at Nether entry");
+            check(f.airborne() && !f.canBoard(f.position()), "retreat into open air must hover");
             check(f.aboard() == 7 && f.fuelHeat() == 16000 && aircraft.cargo.get(BARREL).isEmpty(),
                     "lost reserves, 20 seconds of fuel to first wide platform, seven back on board");
             check(aircraft.blocks.equals(built) && aircraft.status().contains(pearls + "/3"),
