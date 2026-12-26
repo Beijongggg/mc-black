@@ -74,7 +74,7 @@ public final class FogMesh {
         var tide = field.tide();
         if (cy > tide.crestY() + 5 || cz > tide.frontZ() + 96) return;
         double time = tide.tick() * .05;
-        for (double radius : new double[]{2.5, 5, 9, 15, 24, 40}) {
+        for (double radius : new double[]{1.6, 3, 5, 9, 15, 24, 40}) {
             var previous = new Vertex[7];
             for (int i = 0; i <= 56; i++) {
                 double angle = i * Math.PI * 2 / 56;
@@ -86,7 +86,7 @@ public final class FogMesh {
                     double dy = j - 3;
                     double y = cy + dy * Math.abs(dy) * (1 + radius * .07);
                     double mist = Math.sin(.47*x + .93*y - .6*z + 1.8*time + Math.sin(x + time));
-                    double density = clamp((ceiling - y) / 1.6) * (.46 + .19 * mist) * clamp(radius / 9);
+                    double density = clamp((ceiling - y) / 1.6) * (.54 + .22 * mist) * clamp(.26 + radius / 10);
                     if (density > 0) density *= 1 - field.opening(scene, x, y, z);
                     column[j] = new Vertex(x, y, z, tint(0x060c16, density));
                     if (i > 0 && j > 0) face(previous[j-1], previous[j], column[j], column[j-1]);
@@ -134,15 +134,43 @@ public final class FogMesh {
                 }
                 if (j == rings.length - 1) {
                     var stop = pull(lamp, x, y, z, tint(0xffe7a6, .042));
-                    if (end != null) {
-                        var source = new Vertex(lamp.x(), lamp.y(), lamp.z(), tint(0xffedb3, .105));
-                        face(source, end, stop, source);
-                    }
+                    if (end != null) shaft(lamp, end, stop, angle);
                     end = stop;
                 }
             }
             previous = row;
         }
+    }
+
+    // Split long rays for depth sorting against the sea. Different ray lengths at a
+    // doorway must not join into a bright triangle extending through the wall.
+    private void shaft(BlackTide.Beam lamp, Vertex a, Vertex b, double angle) {
+        double sa = distance(lamp,a), sb = distance(lamp,b);
+        double length = Math.min(sa,sb);
+        if (length < .1) return;
+        double flicker = .95 + .05 * Math.sin(angle*9 + field.tide().tick() * .11);
+        var lastA = new Vertex(lamp.x(),lamp.y(),lamp.z(),tint(0xfff3c4,.127*flicker));
+        var lastB = lastA;
+        int bands = (int)Math.ceil(length/3);
+        for (int i=1; i<=bands; i++) {
+            double depth = i * length / bands;
+            int shade = tint(0xffe6a2, (.044 + .081 * clamp(1 - depth/17)) * flicker);
+            var p = along(lamp, a, depth/sa, shade);
+            var q = along(lamp, b, depth/sb, shade);
+            face(lastA,p,q,lastB);
+            lastA = p;
+            lastB = q;
+        }
+    }
+
+    private static double distance(BlackTide.Beam lamp, Vertex v) {
+        double x = lamp.x()-v.x(), y = lamp.y()-v.y(), z = lamp.z()-v.z();
+        return Math.sqrt(x*x + y*y + z*z);
+    }
+
+    private static Vertex along(BlackTide.Beam lamp, Vertex v, double t, int color) {
+        return new Vertex(lamp.x()+(v.x()-lamp.x())*t, lamp.y()+(v.y()-lamp.y())*t,
+                lamp.z()+(v.z()-lamp.z())*t, color);
     }
 
     private static Vertex pull(BlackTide.Beam lamp, double x, double y, double z, int color) {

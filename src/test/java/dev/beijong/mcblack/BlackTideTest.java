@@ -109,4 +109,14 @@ class BlackTideTest {
         assertTrue(road.stream().allMatch(q -> Math.abs(q.a().x()-6)<.8 && Math.abs(q.a().z()-10)<.8));
         assertTrue(FogMesh.wake(field, 6, 10, 10, 4).isEmpty());
     }
+
+    @Test void peopleAtTheLadderCanSeeLightInTheAirWithoutAnOpaqueCurtain() {
+        var field = new FogField();
+        field.receive(new BlackTide(50, 30, 8), new BlackTide.Beam(0, 12, 0, 0, -1, 0));
+        var frame = FogMesh.capture(field, (lamp,x,y,z) -> null, 3, 1.6, 0);
+        var shaft = frame.stream().map(FogMesh.Quad::a)
+                .filter(v -> v.y() > 2 && v.y() < 7 && (v.argb() >> 16 & 255) > 210).toList();
+        assertFalse(shaft.isEmpty());
+        assertTrue(shaft.stream().allMatch(v -> v.alpha() < 36));
+    }
 }
