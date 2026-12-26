@@ -43,13 +43,20 @@ public final class FogCheck implements FabricClientGameTest {
                 check(!FogSync.lit(level, LIGHT, -10, 91, .5), "outside beam");
                 System.out.println("[fog18] open=true shadow=false outside=false");
             });
+            int count = client.computeOnClient(mc -> {
+                int nearby = 0;
+                for (var e : mc.level.entitiesForRendering()) if (e instanceof Zombie && e.getY() >= 89) nearby++;
+                return nearby;
+            });
+            System.out.println("[fog18] client zombies=" + count);
+            check(count >= 24, "missing crowd");
             send(world, client, 100, null);
             Path dark = shot(client, "dark");
             send(world, client, 101, LIGHT);
             Path lit = shot(client, "air");
             camera(world, client, .5, 90, -3.5, 0, 14);
             send(world, client, 101, LIGHT);
-            shot(client, "ground");
+            check(gold(shot(client, "ground"), 284), "missing ground marker");
             camera(world, client, 3.5, 92, 4.5, 180, 36);
             send(world, client, 101, LIGHT);
             shot(client, "behind-wall");
@@ -59,9 +66,11 @@ public final class FogCheck implements FabricClientGameTest {
             var side = new BlackTide.Beam(.5, 104, -11.5, -11, -14, 14);
             for (int elapsed : new int[]{1,20,40}) {
                 send(world, client, 110 + elapsed, side);
-                shot(client, "after-" + elapsed);
+                var moved = shot(client, "after-" + elapsed);
+                check(gold(moved,258) == (elapsed < 40), "unexpected fog at +" + elapsed);
             }
             check(warm(lit) > warm(dark) + 1000, "no visible spotlight");
+            check(!gold(dark,258) && gold(lit,258), "gold must emerge under light");
             copilot(world, client);
             attack(world, client);
         }
@@ -82,7 +91,7 @@ public final class FogCheck implements FabricClientGameTest {
         camera(world, client, 3.5 + BlackTide.Beam.LEAN_X, 104, -11.5, 1.4f, 51);
         world.getConnection().waitForChunksRender();
         send(world, client, 101, LIGHT);
-        shot(client, "copilot");
+        check(gold(shot(client, "copilot"),248), "deck hides marker");
     }
 
     // Let vanilla AI and combat decide the hit. Neither health nor damage is scripted.
@@ -169,6 +178,24 @@ public final class FogCheck implements FabricClientGameTest {
         var path = client.takeScreenshot(TestScreenshotOptions.of(name).withSize(854, 480).disableCounterPrefix());
         System.out.println("[fog18] " + name + " " + path);
         return path;
+    }
+
+    // The three fixed cameras aim at the gold block. A small central region
+    // tolerates texture variation, a single bright pixel cannot pass the check.
+    private static boolean gold(Path path, int row) {
+        try {
+            var image = ImageIO.read(path.toFile());
+            int pixels = 0;
+            for (int y=row-3; y<=row+3; y++) for (int x=421; x<=432; x++) {
+                int rgb = image.getRGB(x,y);
+                int red = rgb >> 16 & 255, green = rgb >> 8 & 255, blue = rgb & 255;
+                if (red > 130 && green > blue + 46 && red > green) pixels++;
+            }
+            System.out.println("[fog18] " + path.getFileName() + " gold=" + pixels + "/84");
+            return pixels >= 20;
+        } catch (java.io.IOException ex) {
+            throw new AssertionError(ex);
+        }
     }
 
     private static int warm(Path path) {
