@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Sortie implements Flight.Airspace {
     ServerLevel level;
     final Flight flight = new Flight();
+    final Deck deck = new Deck(this);
     final Pursuit pursuit = new Pursuit();
     final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     private final Assembly assembly = new Assembly();
@@ -85,7 +86,7 @@ public final class Sortie implements Flight.Airspace {
             unseat(id);
             var feet = flight.passenger(id);
             player.teleportTo(feet.x(), feet.y(), feet.z());
-            DeckSync.stand(player, feet);
+            DeckSync.stand(player, feet, deck);
         } else if (!seat(player)) {
             remove(id);
             return "未能登机，请在机旁重试。";
@@ -178,7 +179,7 @@ public final class Sortie implements Flight.Airspace {
         var local = flight.walk(id, axis(keys.forward(), keys.backward()), axis(keys.left(), keys.right()),
                 passenger.getYRot(), keys.shift(), (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
         var feet = flight.world(local.x(), local.y(), local.z());
-        if (flight.walking(id)) DeckSync.stand(passenger, feet);
+        if (flight.walking(id)) DeckSync.stand(passenger, feet, deck);
         else {
             DeckSync.send(passenger, null);
             passenger.teleportTo(feet.x(), feet.y(), feet.z());
@@ -218,6 +219,12 @@ public final class Sortie implements Flight.Airspace {
             piece.show(flight.position(), offset, flight.yaw() + (offset.getY() == 4 ? rotorAngle : 0));
             if (spawn && level.addFreshEntity(piece)) projections.put(offset, piece);
         }
+    }
+
+    void detach(BlockPos part) {
+        blocks.remove(part);
+        var piece = projections.remove(part);
+        if (piece != null) piece.discard();
     }
 
     void clearProjections() {

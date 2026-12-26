@@ -7,19 +7,24 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.world.phys.Vec3;
 
 public final class DeckClient implements ClientModInitializer {
+    private static byte focus;
     private Flight.Point feet;
+
+    public static int focus() { return focus; }
     private int silence;
 
     @Override public void onInitializeClient() {
         ClientPlayNetworking.registerGlobalReceiver(DeckSync.TYPE, (frame, context) -> {
             feet = frame.feet();
+            focus = frame.focus();
             silence = 0;
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> feet = null);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { feet = null; focus = 0; });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (feet == null || client.player == null) return;
             if (++silence > 10 || !client.player.isAlive()) {
                 feet = null;
+                focus = 0;
                 return;
             }
             var player = client.player;
