@@ -5,6 +5,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
 
 /** One airframe. Crew positions stay in deck space during flight. */
 public final class Flight {
@@ -113,15 +117,47 @@ public final class Flight {
         return world(p.x, p.y, p.z);
     }
 
+    // The starter has a long tail. Trim its factory moment once, then weigh the live assembly.
+    private static final int TRIM_X = Airframe.parts().stream().mapToInt(Airframe.Part::x).sum();
+    private static final int TRIM_Z = Airframe.parts().stream().mapToInt(Airframe.Part::z).sum();
+    private double roll, pitch;
+
+    public void balance(Set<BlockPos> blocks, Airspace sky) {
+        if (!airborne()) {
+            roll = pitch = 0;
+            return;
+        }
+        double x = -TRIM_X, z = -TRIM_Z;
+        for (var part : blocks) {
+            x += part.getX();
+            z += part.getZ();
+        }
+        for (var passenger : crew.values()) {
+            x += 2.5 * passenger.x;
+            z += 2.5 * passenger.z;
+        }
+        double oldRoll = roll, oldPitch = pitch;
+        roll = approach(roll, Math.clamp(-x * .38, -8, 8), .5);
+        pitch = approach(pitch, Math.clamp(z * .28, -6, 6), .5);
+        if ((roll != oldRoll || pitch != oldPitch) && !sky.clear(position)) {
+            roll = oldRoll;
+            pitch = oldPitch;
+        }
+    }
+
+    Quaterniond rotation() {
+        return new Quaterniond().rotationY(Math.toRadians(-yaw))
+                .rotateZ(Math.toRadians(roll)).rotateX(Math.toRadians(pitch));
+    }
+
     public Point world(double x, double y, double z) {
-        double sin = Math.sin(Math.toRadians(yaw)), cos = Math.cos(Math.toRadians(yaw));
-        return new Point(position.x + x * cos - z * sin, position.y + y, position.z + x * sin + z * cos);
+        var v = rotation().transform(new Vector3d(x, y, z));
+        return new Point(position.x + v.x, position.y + v.y, position.z + v.z);
     }
 
     public Point local(double x, double y, double z) {
-        double sin = Math.sin(Math.toRadians(yaw)), cos = Math.cos(Math.toRadians(yaw));
-        double dx = x - position.x, dz = z - position.z;
-        return new Point(dx * cos + dz * sin, y - position.y, dz * cos - dx * sin);
+        var v = rotation().transformInverse(new Vector3d(x - position.x, y - position.y, z - position.z));
+        return new Point(v.x, v.y, v.z);
     }
 
     public boolean canBoard(Point p) {
