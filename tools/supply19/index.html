@@ -104,7 +104,7 @@ const colors={
  black_concrete:'252933',polished_blackstone_bricks:'393443',blackstone:'282433',gilded_blackstone:'a87732',polished_basalt:'403946',
  polished_andesite:'a7a7a4',polished_deepslate:'373839',deepslate:'48474a',cracked_deepslate_tiles:'464346',basalt:'534e54',
  stone:'858380',tuff_bricks:'666e70',granite:'916759',bricks:'b66445',warped_planks:'277779',oak_log:'6e4f31',oak_leaves:'58883f',
- magma_block:'fc5b19',moss_block:'73954c',sea_lantern:'bcffff',shroomlight:'ffcf73',chest:'c48534',iron_block:'c9d0d0',lodestone:'59667c'
+ barrel:'916135',crafting_table:'d58b48',magma_block:'fc5b19',moss_block:'73954c',sea_lantern:'bcffff',shroomlight:'ffcf73',chest:'c48534',iron_block:'c9d0d0',lodestone:'59667c'
 };
 const rgb=s=>[0,2,4].map(i=>parseInt(s.substring(i,i+2),16)/255);
 for(let k in colors)colors[k]=rgb(colors[k]);
@@ -117,8 +117,8 @@ function buffer(a){
    gl.drawArraysInstanced(gl.TRIANGLES,0,36,a.length/9);
  }
 }
-function model(a,index,ox=0,oy=0,oz=0){
- for(let [x,y,z,id] of scenes[index]){
+function model(a,blocks,ox=0,oy=0,oz=0){
+ for(let [x,y,z,id] of blocks){
    x+=ox;y+=oy;z+=oz;
    if(id==='chest'){
      box(a,x,y+.44,z,.9,.88,.9,colors.chest);
@@ -127,10 +127,13 @@ function model(a,index,ox=0,oy=0,oz=0){
    }else box(a,x,y+.5,z,1,1,1,colors[id]);
  }
 }
+const sites=[scenes.YARD,scenes.ROOF,scenes.WIDE,scenes.NARROW];
+const rift=[scenes.YARD,...scenes.rift],uplift=[rift.at(-1),...scenes.uplift];
+const nether=site=>site===scenes.WIDE||site===scenes.NARROW;
 const cache=new Map();
 function fixed(id){
  if(!cache.has(id)){
-   const a=[],hell=id===2||id===3;
+   const a=[],hell=nether(id);
    model(a,id);
    box(a,0,-16,0,260,1,260,hell?[0,0,2]:'344b50');
    // Distant facades only. No extra supports underneath the open edges.
@@ -183,7 +186,7 @@ const heading=$('#info b'),caption=$('#info span'),bar=$('input'),clock=$('time'
 let position=0,playing=true,last=performance.now(),segment=-1;
 function seek(t){
  position=Math.max(0,Math.min(44.99,t));bar.value=position;
- const shot=Math.floor(position/5),u=position/5-shot,move=u*u*(3-2*u),hell=shot===2||shot===3;
+ const shot=Math.floor(position/5),u=position/5-shot,move=u*u*(3-2*u),hell=nether(sites[shot]);
  if(segment!==shot){
    segment=shot;heading.textContent=shots[shot][1];caption.textContent=shots[shot][2];
    document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===shot));
@@ -192,20 +195,19 @@ function seek(t){
  const sky=hell?[.53,.20,.18]:[.63,.765,.795],moving=[];
  gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  let eye=[4,16,-47+move*19],yaw=-.12,pitch=.35,fov=1.68;
- const step=Math.min(8,Math.max(0,Math.floor((u-.16)*13)));
- let id=shot;
+ let id=sites[shot]??uplift.at(-1);
  if(shot===4||shot===5){
-   id=(shot-4)*8+step;id=id===0?0:id+4;
+   const frames=shot===4?rift:uplift;
+   id=frames[Math.min(frames.length-1,Math.max(0,Math.floor((u-.16)*13)))];
    eye=[10,14,-42];yaw=-.16;pitch=.33;fov=1.93;
  }
- if(shot===8){id=20;eye=[10,14,-42+move*6];yaw=-.16;pitch=.33;fov=1.93}
+ if(shot===8){eye=[10,14,-42+move*6];yaw=-.16;pitch=.33;fov=1.93}
  if(shot<6||shot===8){
-   model(moving,4,eye[0]-1,eye[1]-1.62,eye[2]-2);
+   model(moving,scenes.airframe,...eye.map((v,i)=>v-pilotEye[i]));
  } else {
-   id=20;
-   model(moving,4,0,2,0);
+   model(moving,scenes.airframe,0,2,0);
    if(shot===6){
-     eye=[1,3.62,2];yaw=-1.88;pitch=.22;fov=1.38;
+     eye=[pilotEye[0],pilotEye[1]+2,pilotEye[2]];yaw=-1.88;pitch=.22;fov=1.38;
    }else{
      eye=[-10+move*3,2.62,1.25];yaw=1.73;pitch=-.12;fov=1.27;
    }

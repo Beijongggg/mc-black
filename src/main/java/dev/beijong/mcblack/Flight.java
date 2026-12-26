@@ -15,12 +15,12 @@ public final class Flight {
         new Point(1, 0, 0), new Point(-1, 0, 0), new Point(0, 0, -1),
         new Point(1, 0, -2), new Point(-1, 0, -2), new Point(0, 0, 1), new Point(0, 0, -2)
     );
-    private static final Point LEFT = new Point(1, 0, 2), RIGHT = new Point(-2, 0, 2);
+    public static final Point PILOT_SEAT = new Point(1, 0, 2), COPILOT_SEAT = new Point(-2, 0, 2);
 
     static List<Point> seats() {
         var seats = new java.util.ArrayList<>(CABIN);
-        seats.add(LEFT);
-        seats.add(RIGHT);
+        seats.add(PILOT_SEAT);
+        seats.add(COPILOT_SEAT);
         return seats;
     }
 
@@ -48,11 +48,11 @@ public final class Flight {
         crew.put(id, switch (role) {
             case PILOT -> {
                 pilot = id;
-                yield LEFT;
+                yield PILOT_SEAT;
             }
             case COPILOT -> {
                 copilot = id;
-                yield RIGHT;
+                yield COPILOT_SEAT;
             }
             case CABIN -> CABIN.stream().filter(p -> !crew.containsValue(p)).findFirst().orElseThrow();
         });

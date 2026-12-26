@@ -92,8 +92,9 @@ public final class Film {
             focal = 347;
         } else {
             double exit = ramp(14.75,16.45,t);
-            double seat = normalSeat ? -2 : BlackTide.Beam.LEAN_X;
-            P copilot = new P(.35,15.62,-2.6-seat);
+            var seat = Flight.COPILOT_SEAT;
+            double x = normalSeat ? seat.x() : BlackTide.Beam.LEAN_X;
+            P copilot = ANCHOR.add(new P(seat.z(),seat.y()+1.62,-2.6-x));
             eye = new P(16,29,20).mix(copilot,approach).mix(new P(3.6,16.3,1.1),exit);
             aim = new P(-2,7,4).mix(copilot.add(target.sub(LAMP)),approach).mix(LADDER.add(new P(0,0,2)),exit);
             focal = 536 + 77*approach;

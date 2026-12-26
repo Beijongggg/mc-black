@@ -4,9 +4,15 @@ import net.minecraft.core.BlockPos;
 import java.util.HashSet;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import static dev.beijong.mcblack.AirframeCells.occupied;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class AirframeTest {
+    @Test void touchingTheDeckEdgeUsesTheSameCellAsStandingOnIt() {
+        assertTrue(occupied(-2.5, -.5, 0), "negative edge belongs to the first deck block");
+        assertFalse(occupied(2.5, -.5, 0), "positive edge belongs to the outside cell");
+        assertFalse(occupied(0, 0, 0), "feet touching the top do not intersect the deck");
+    }
 
     @Test void prebuiltBlocksJoinTheControllerByFaces() {
         var parts = Airframe.parts();
@@ -106,10 +112,5 @@ final class AirframeTest {
     @Test void crewAtDoorEdgeCanSeeLadderFoot() {
         for (double t = 0; t < 1; t += 0.002)
             assertFalse(occupied(-2.5 - .1 * t, 1.62 - 9.62 * t, 0), "舱门边沿遮住梯脚");
-    }
-
-    private static boolean occupied(double x, double y, double z) {
-        return Airframe.parts().stream().anyMatch(p ->
-            Math.abs(p.x() - x) < .5 && y >= p.y() && y < p.y() + 1 && Math.abs(p.z() - z) < .5);
     }
 }

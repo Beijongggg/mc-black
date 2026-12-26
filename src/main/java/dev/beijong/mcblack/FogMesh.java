@@ -104,27 +104,29 @@ public final class FogMesh {
         double ux = horizontal > 1e-6 ? dz / horizontal : 1;
         double uz = horizontal > 1e-6 ? -dx / horizontal : 0;
         double range = BlackTide.Beam.RANGE;
-        double projection = range;
-        var center = scene.trace(lamp, lamp.x()+dx*range, lamp.y()+dy*range, lamp.z()+dz*range);
-        if (center != null) projection = Math.max(2, (center.x()-lamp.x())*dx
-                + (center.y()-lamp.y())*dy + (center.z()-lamp.z())*dz);
-        double spread = BlackTide.Beam.radius(projection) / projection;
-        double[] rings = {0, .21, .42, .6, .75, .84, .9, .95, .98, 1.02};
-        var previous = new Ray[rings.length];
+        // The beam has a finite initial radius. Sample the far disk and then the
+        // lateral surface back toward the lamp. Each extra ray ends at its own
+        // depth's rim, so it can hit a nearby ledge but cannot light a distant floor.
+        double[] disk = {0, .21, .42, .6, .75, .84, .9, .95, .98, 1};
+        // Shorten the spacing near the bulb where the angular span changes fastest.
+        int bands = 20;
+        var previous = new Ray[disk.length + bands];
         Vertex end = null;
         for (int i = 0; i <= 40; i++) {
             double angle = i * Math.PI / 20;
-            double a = Math.cos(angle) * spread, b = Math.sin(angle) * spread;
+            double a = Math.cos(angle), b = Math.sin(angle);
             double rx = ux*a + dy*uz*b, ry = (dz*ux-dx*uz)*b, rz = uz*a - dy*ux*b;
-            var row = new Ray[rings.length];
-            for (int j = 0; j < rings.length; j++) {
-                double r = rings[j];
-                double x = lamp.x() + (dx + rx*r)*range;
-                double y = lamp.y() + (dy + ry*r)*range;
-                double z = lamp.z() + (dz + rz*r)*range;
+            var row = new Ray[previous.length];
+            for (int j = 0; j < row.length; j++) {
+                double t = Math.min(1, (row.length - 1.0 - j) / bands);
+                double depth = range * t * t * t;
+                double r = BlackTide.Beam.radius(depth) * (j < disk.length ? disk[j] : 1);
+                double x = lamp.x() + dx*depth + rx*r;
+                double y = lamp.y() + dy*depth + ry*r;
+                double z = lamp.z() + dz*depth + rz*r;
                 var ray = row[j] = project(lamp, x, y, z);
                 if (i > 0 && j > 0) patch(lamp, previous[j-1], previous[j], ray, row[j-1], 1);
-                if (j == rings.length - 1) {
+                if (j == disk.length - 1) {
                     var stop = ray.spot() == null ? pull(lamp, x, y, z, 0) : ray.spot();
                     if (end != null) shaft(lamp, end, stop, angle);
                     end = stop;
@@ -178,7 +180,10 @@ public final class FogMesh {
         var hit = scene.trace(lamp,x,y,z);
         if (hit == null) return new Ray(x,y,z,null);
         double radial = lamp.radial(hit.x(), hit.y(), hit.z());
-        double rim = clamp(1 - Math.abs(radial - .94)*20);
+        // The near aperture can graze the airframe. Form the bright rim only
+        // after the light has travelled beyond the bulb's own radius.
+        double depth = (hit.x()-lamp.x())*lamp.dx() + (hit.y()-lamp.y())*lamp.dy() + (hit.z()-lamp.z())*lamp.dz();
+        double rim = clamp(1 - Math.abs(radial - .94)*20) * clamp(depth / BlackTide.Beam.radius(0) - 1);
         double glow = .44 - .26*radial + .49*rim;
         int color = tint(rim > 0 ? 0xffebae : 0xffcf77, clamp((1 - radial)*25) * glow);
         return new Ray(x,y,z,pull(lamp,hit.x(),hit.y(),hit.z(),color));
@@ -191,12 +196,7 @@ public final class FogMesh {
     private void patch(BlackTide.Beam lamp, Ray p, Ray q, Ray r, Ray s, int depth) {
         Vertex a = p.spot(), b = q.spot(), c = r.spot(), d = s.spot();
         if (a == null && b == null && c == null && d == null) return;
-        if (a != null && b != null && c != null && d != null
-                && (coplanar(a.x(), b.x(), c.x(), d.x()) || coplanar(a.y(), b.y(), c.y(), d.y())
-                || coplanar(a.z(), b.z(), c.z(), d.z()))) {
-            face(a,b,c,d);
-            return;
-        }
+        if (a != null && b != null && c != null && d != null && spot(lamp,a,b,c,d)) return;
         // Only refine a cell where the beam straddles a silhouette. Never connect
         // two different faces, even at the finest level.
         if (depth == 0) {
@@ -228,11 +228,7 @@ public final class FogMesh {
                 Vertex prev = first.spot();
                 for (int i = start+1; i <= last+1; i++) {
                     Vertex next = i > last ? edge(lamp, ring[last%4], ring[i%4]) : ring[i%4].spot();
-                    if (coplanar(anchor.x(),prev.x(),next.x(),anchor.x())
-                            || coplanar(anchor.y(),prev.y(),next.y(),anchor.y())
-                            || coplanar(anchor.z(),prev.z(),next.z(),anchor.z())) {
-                        face(anchor,prev,next,anchor);
-                    }
+                    spot(lamp,anchor,prev,next,anchor);
                     prev = next;
                 }
             }
@@ -253,6 +249,24 @@ public final class FogMesh {
         Vertex a = p.spot(), b = q.spot();
         if (a == null || b == null) return a == b;
         return Math.abs(a.x()-b.x()) < 1e-7 || Math.abs(a.y()-b.y()) < 1e-7 || Math.abs(a.z()-b.z()) < 1e-7;
+    }
+
+    private boolean spot(BlackTide.Beam lamp, Vertex a, Vertex b, Vertex c, Vertex d) {
+        // Identify the actual struck block face, including clipped triangles.
+        double normal;
+        if (coplanar(a.x(),b.x(),c.x(),d.x())) normal = Math.abs(a.x()-lamp.x());
+        else if (coplanar(a.y(),b.y(),c.y(),d.y())) normal = Math.abs(a.y()-lamp.y());
+        else if (coplanar(a.z(),b.z(),c.z(),d.z())) normal = Math.abs(a.z()-lamp.z());
+        else return false;
+        face(diffuse(lamp,a,normal), diffuse(lamp,b,normal), diffuse(lamp,c,normal), diffuse(lamp,d,normal));
+        return true;
+    }
+
+    private static Vertex diffuse(BlackTide.Beam lamp, Vertex v, double normal) {
+        // Only attenuate grazing rays. Preserve the original spot at normal incidence.
+        double incidence = normal / Math.max(.001, distance(lamp,v));
+        if (incidence >= .4) return v;
+        return new Vertex(v.x(),v.y(),v.z(), ((int)(v.alpha()*incidence/.4) << 24) | (v.argb() & 0xffffff));
     }
 
     private static boolean coplanar(double a, double b, double c, double d) {
