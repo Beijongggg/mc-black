@@ -106,6 +106,10 @@ public final class Sortie implements Flight.Airspace {
     }
 
     void remove(UUID id) {
+        if (flight.crew().containsKey(id)) {
+            var departing = player(id);
+            if (departing != null) departing.sendOverlayMessage(Component.literal(""));
+        }
         flight.remove(id);
         FlightPiece seat = seats.remove(id);
         if (seat != null) {
@@ -117,6 +121,7 @@ public final class Sortie implements Flight.Airspace {
     String leave(ServerPlayer player) {
         if (!flight.crew().containsKey(player.getUUID())) return "你已在机外。";
         remove(player.getUUID());
+        updateHud();
         var exit = flight.world(-3.5, 0, 0);
         player.teleportTo(exit.x(), exit.y(), exit.z());
         return "已从右舱门离机。";
@@ -148,11 +153,16 @@ public final class Sortie implements Flight.Airspace {
             ServerPlayer passenger = player(id);
             if (passenger == null || !seat(passenger)) remove(id);
         }
-        if (ticks++ % 5 == 0 || flight.signal()) {
-            var text = Component.literal(status());
-            for (UUID id : flight.crew().keySet()) player(id).sendOverlayMessage(text);
-        }
+        if (ticks++ % 5 == 0 || flight.signal()) updateHud();
         sound();
+    }
+
+    private void updateHud() {
+        var text = Component.literal(status());
+        for (UUID id : flight.crew().keySet()) {
+            var passenger = player(id);
+            if (passenger != null) passenger.sendOverlayMessage(text);
+        }
     }
 
     private static int axis(boolean positive, boolean negative) {
