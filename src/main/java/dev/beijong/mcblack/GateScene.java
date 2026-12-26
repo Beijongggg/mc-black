@@ -52,4 +52,30 @@ public enum GateScene {
         }
         return blocks;
     }
+
+    /** Visual progress only. Permission to travel belongs to the flight controller. */
+    public static final class Opening {
+        private final GateScene gate;
+        private int lit;
+        private int elapsed;
+
+        public Opening(GateScene gate, int installed) {
+            this.gate = gate;
+            lit = gate == END ? Math.clamp(installed, 0, 3) : 0;
+            if (lit == 3) elapsed = 60;
+        }
+
+        public void tick(double distance, int installed) {
+            if (gate == END) lit = Math.clamp(installed, lit, 3);
+            boolean triggered = gate == END ? lit == 3 : distance <= 64;
+            if (triggered || elapsed > 0) elapsed = Math.min(60, elapsed + 1);
+        }
+
+        public int litSockets() { return lit; }
+
+        public double progress() {
+            double t = elapsed / 60.0;
+            return t * t * (3 - 2 * t);
+        }
+    }
 }
