@@ -59,6 +59,49 @@ public final class Flight {
         return true;
     }
 
+    public boolean walking(UUID id) {
+        return crew.containsKey(id) && !id.equals(pilot) && !id.equals(copilot);
+    }
+
+    public interface Deck {
+        boolean occupied(int x, int y, int z);
+    }
+
+    /** Walk relative to the deck. A free edge only catches crouching players. */
+    public Point walk(UUID id, double forward, double left, double facing, boolean crouch, Deck deck) {
+        Point feet = crew.get(id);
+        if (!walking(id)) return feet;
+        double angle = Math.toRadians(facing - yaw);
+        double speed = (crouch ? .065 : .20) / Math.max(1, Math.hypot(forward, left));
+        double dx = speed * (left * Math.cos(angle) - forward * Math.sin(angle));
+        double dz = speed * (left * Math.sin(angle) + forward * Math.cos(angle));
+        var x = new Point(feet.x + dx, feet.y, feet.z);
+        if (canStand(x, deck, crouch)) feet = x;
+        var z = new Point(feet.x, feet.y, feet.z + dz);
+        if (canStand(z, deck, crouch)) feet = z;
+        if (supported(feet, deck)) crew.put(id, feet);
+        else remove(id);
+        return feet;
+    }
+
+    private static int cell(double v) { return (int) Math.floor(v + .5); }
+
+    private static boolean supported(Point feet, Deck deck) {
+        for (double x : new double[]{-.27, .27}) for (double z : new double[]{-.27, .27}) {
+            if (deck.occupied(cell(feet.x + x), (int) feet.y - 1, cell(feet.z + z))) return true;
+        }
+        return false;
+    }
+
+    private static boolean canStand(Point feet, Deck deck, boolean crouch) {
+        if (crouch && !supported(feet, deck)) return false;
+        for (double x : new double[]{-.29, .29}) for (double z : new double[]{-.29, .29}) {
+            int bx = cell(feet.x + x), bz = cell(feet.z + z), by = (int) feet.y;
+            if (deck.occupied(bx, by, bz) || deck.occupied(bx, by + 1, bz)) return false;
+        }
+        return true;
+    }
+
     public void remove(UUID id) {
         crew.remove(id);
         if (id.equals(pilot)) pilot = null;
