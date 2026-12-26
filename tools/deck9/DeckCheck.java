@@ -10,6 +10,8 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -55,6 +57,17 @@ public final class DeckCheck implements FabricClientGameTest {
                 var start = position("hover");
                 check(start.y > 162, "did not lift off");
                 check(client.computeOnClient(mc -> !mc.player.isPassenger()), "crew still riding");
+                look(-.5, start.y + .5, -2.5);
+                clickUse();
+                check(client.computeOnClient(mc -> mc.player.containerMenu instanceof ChestMenu
+                        && mc.player.containerMenu.getSlot(4).getItem().getCount() == 11), "cannot open flying barrel");
+                client.runOnClient(mc -> mc.player.closeContainer());
+                client.waitTicks(5);
+                look(1.5, start.y + .5, -2.5);
+                clickUse();
+                check(client.computeOnClient(mc -> mc.player.containerMenu instanceof CraftingMenu), "no crafting grid");
+                client.runOnClient(mc -> mc.player.closeContainer());
+                client.waitTicks(5);
                 client.runOnClient(mc -> mc.player.setYRot(0));
                 client.getInput().holdKeyFor(o -> o.keyLeft, 5);
                 client.waitTicks(5);
@@ -69,6 +82,20 @@ public final class DeckCheck implements FabricClientGameTest {
             }
         }
         System.out.println("[deck9] PASS");
+    }
+
+    private void look(double x, double y, double z) {
+        client.runOnClient(mc -> {
+            Vec3 d = new Vec3(x, y, z).subtract(mc.player.getEyePosition());
+            mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+            mc.player.setXRot((float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z))));
+        });
+        client.waitTicks(5);
+    }
+
+    private void clickUse() {
+        client.getInput().pressKey(o -> o.keyUse);
+        client.waitTicks(6);
     }
 
     private void command(String action) {

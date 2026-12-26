@@ -3,5 +3,6 @@
   "package": "dev.beijong.mcblack.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": ["DisplayAccess", "BlockDisplayAccess", "ControlMixin", "BuildMixin", "DeckMovementMixin"],
+  "client": ["DeckClickMixin"],
   "injectors": { "defaultRequire": 1 }
 }

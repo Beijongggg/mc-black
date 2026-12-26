@@ -2,17 +2,14 @@
 # Isolated one-client deck and cargo check in a copy of this working tree.
 set -euo pipefail
 cd "$(dirname "$0")"/../..
+mkdir -p build
 work=$(mktemp -d "$PWD/build/deck9.XXXXXXXX")
 echo "[deck9] $work"
 cp -r build.gradle settings.gradle gradle.properties gradle gradlew src "$work/"
 checks="$work/src/client/java/dev/beijong/mcblack/checks"
 mkdir -p "$checks"
 cp tools/deck9/DeckCheck.java "$checks/"
-if test -f tools/flight8/ScriptCrew.java; then
-    cp tools/flight8/ScriptCrew.java "$checks/"
-else
-    git show 99944f8:tools/flight8/ScriptCrew.java > "$checks/ScriptCrew.java"
-fi
+cp tools/flight8/ScriptCrew.java "$checks/"
 cd "$work"
 jq '.entrypoints["fabric-client-gametest"] = ["dev.beijong.mcblack.checks.DeckCheck"]' src/main/resources/fabric.mod.json > check.json
 mv check.json src/main/resources/fabric.mod.json
