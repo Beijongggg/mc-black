@@ -11,7 +11,7 @@ cp tools/deck9/DeckCheck.java "$checks/"
 if test -f tools/flight8/ScriptCrew.java; then
     cp tools/flight8/ScriptCrew.java "$checks/"
 else
-    git show 99944f8:tools/flight8/ScriptCrew.java > "$checks/ScriptCrew.java"
+    git show 3557e38:tools/flight8/ScriptCrew.java > "$checks/ScriptCrew.java"
 fi
 cd "$work"
 jq '.entrypoints["fabric-client-gametest"] = ["dev.beijong.mcblack.checks.DeckCheck"]' src/main/resources/fabric.mod.json > check.json

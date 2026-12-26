@@ -21,7 +21,7 @@ public final class DeckCheck implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext context) {
         client = context;
         ServerTickEvents.END_SERVER_TICK.register(s -> {
-            if (pilot != null) pilot.acknowledge();
+            if (pilot != null) pilot.tickConnection();
         });
         try (var world = client.worldBuilder().adjustSettings(w -> w.setAllowCommands(true)).create()) {
             server = world.getServer();
