@@ -4,7 +4,7 @@
 
 ## 重放
 
-在项目根目录使用 JDK 25、FFmpeg（含 libx264 和 ffprobe）和 Noto Sans CJK SC 字体。脚本只读取本项目的源文件，画面在本机生成。
+在项目根目录使用 JDK 25、FFmpeg（含 libx264 和 ffprobe）和 Noto Sans CJK SC 字体。脚本通过 Gradle 离线复用本项目的游戏依赖，画面在本机生成。
 
 ```bash
 ./gradlew --offline test --tests '*Tide*' --tests '*LampWallTest'
@@ -14,7 +14,7 @@ tools/fog/render.sh
 输出在 `build/rehearsal/`。传入第一个参数可以另定视频路径。默认生成 18 秒的无声视频 `black-tide.mp4`（1440 × 810，每秒 20 帧），以及第 108 帧的座位对照 `seat-before.png` 和 `seat-after.png`。运行一次脚本后，可按帧号另存 PNG。首帧为 0，末帧为 359。
 
 ```bash
-java -cp build/rehearsal/classes dev.beijong.mcblack.Film 44 127 161 211 252 335 359
+java -cp "$(cat build/preview-runtime.txt)" dev.beijong.mcblack.Film 44 127 161 211 252 335 359
 ```
 
 ## 画面复核

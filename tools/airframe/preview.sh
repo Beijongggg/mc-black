@@ -3,12 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")"/../..
 out=${1:-build/preview/airframe}
 mkdir -p "$out"
-classes=$(mktemp -d)
-trap 'rm -rf "$classes"' EXIT
-src=src/main/java/dev/beijong/mcblack
-javac -sourcepath src/main/java -encoding UTF-8 -d "$classes" "$src"/{Airframe,Flight,Instruments}.java tools/airframe/*.java
+./gradlew --offline --max-workers=2 -I tools/preview.gradle preparePreview
+classes=$(cat build/preview-runtime.txt)
 java -Djava.awt.headless=true -cp "$classes" preview.Plan "$out/assembly.png"
-java -Djava.awt.headless=true -cp "$classes" preview.Preview film |
+java -Xmx512m -XX:ActiveProcessorCount=2 -Djava.awt.headless=true -cp "$classes" preview.Preview film |
     ffmpeg -nostdin -hide_banner -loglevel error -y -f rawvideo -pixel_format rgb24 \
         -video_size 1280x720 -framerate 30 -i pipe:0 -an -c:v libx264 -preset veryfast \
         -threads 3 -crf 18 -pix_fmt yuv420p -movflags +faststart "$out/airframe.mp4"
