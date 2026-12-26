@@ -63,6 +63,17 @@ public final class Flight {
         return true;
     }
 
+    boolean stepAboard(UUID id, int x, Deck deck) {
+        if (aboard() >= 7 || crew.containsKey(id)) return false;
+        for (int z : new int[]{0, 1, -1}) {
+            var landing = new Point(x, 0, z);
+            if (crew.containsValue(landing) || !canStand(landing, deck, true)) continue;
+            crew.put(id, landing);
+            return true;
+        }
+        return false;
+    }
+
     public boolean walking(UUID id) {
         return crew.containsKey(id) && !id.equals(pilot) && !id.equals(copilot);
     }
