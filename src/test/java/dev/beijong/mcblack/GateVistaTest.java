@@ -36,6 +36,15 @@ class GateVistaTest {
         assertTrue(stable.farStars && stable.stars);
     }
 
+    @Test
+    void islandsOfCrustMoveWithTheHotFlow() {
+        var before = observe(GateScene.NETHER, 0);
+        var later = new View(GateScene.NETHER);
+        GateVista.draw(GateScene.NETHER, 0, 212, later::vertex);
+        assertTrue(before.crust > 0 && later.crust > 0);
+        assertNotEquals(before.crustHeight, later.crustHeight);
+    }
+
     private static View observe(GateScene scene, double opening) {
         var view = new View(scene);
         GateVista.draw(scene, opening, 200, view::vertex);
@@ -46,6 +55,8 @@ class GateVistaTest {
         final GateScene scene;
         View(GateScene scene) { this.scene = scene; }
 
+        int crust;
+        double crustHeight;
         boolean farStars, flash, redSky, night, stars, distantSmoke, smokeAtSill, lavaInFront;
 
         void vertex(double x, double y, double z, int color) {
@@ -58,6 +69,11 @@ class GateVistaTest {
                 if (red < 40 && blue > red) night = true;
             }
             if (Math.hypot(x, y) < 15 && Math.abs(z) < 5 && blue > 210 && alpha > 180) stars = true;
+            if (scene == GateScene.NETHER && alpha > 215 && Math.abs(x) < 14 && Math.abs(y) < 9
+                    && Math.abs(z) < 7 && red < 90 && blue < 55) {
+                crust++;
+                crustHeight += y;
+            }
             if (red > 205 && blue < 100 && alpha > 205 && Math.abs(x) < 12 && Math.abs(y) < 9
                     && Math.abs(z) < 7) lavaInFront = true;
             if (blue < 58 && red < 40 && alpha > 120) {

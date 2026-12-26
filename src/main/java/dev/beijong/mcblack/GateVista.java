@@ -226,15 +226,15 @@ public final class GateVista {
             // Light thrown above the ridge. The ember currents converge on the lintel.
             glow(side * 19, 19, -1, 36, 43, 0xafff1702);
             glow(side * 19, 19, -4, 14, 25, 0x9cff5608);
-            glow(side * 19, 19, -4, 1.2, 55, 0xf9ffc967);
-            glow(side * 19, 19, -4, 26, .55, 0xffffc247);
+            glow(side * 19, 19, -4, 1.1, 31, 0xbcffb347);
+            glow(side * 19, 19, -4, 11, .42, 0xceffc247);
             for (int i = 0; i < 23; i++) {
                 double x = side * (18 + noise(i)*16);
                 double length = 21 + 50*noise(i-13);
                 var base = new Section(x, 16, 6, .1 + noise(i+3), 0, 0x86ff4406, 0x01ff2401);
                 join(base, new Section(x*1.9, length + 14, 15, 5, 0, 0x00ff2600, 0x00ff1400));
             }
-            for (int j = 0; j < 8; j++) cascade(side, j);
+            cascade(side);
         }
         for (int i = 0; i < 450; i++) {
             double side = i%2 == 0 ? -1 : 1;
@@ -248,34 +248,54 @@ public final class GateVista {
         smoke();
     }
 
-    // The lower lip pulls away first. Several braids of light follow the moving lip into the ravine.
-    private void cascade(int side, int j) {
-        Section rim = null, mantle = null, core = null;
-        double phase = noise(29*j + side*7)*PI*2;
-        double start = 15 - noise(j)*1.8;
-        double z = 1.7 - j*.35;
-        for (int i = 0; i <= 40; i++) {
-            double u = i/40.;
-            double y = start - u * (49 + 4*noise(j));
-            double split = sat(p*1.32 + .42*u - .32);
-            double wave = sin(13*u - 4*t + phase) + .48*sin(29*u - 6*t + j + phase)
-                    + .17*sin(64*u - 12*t + phase);
-            double base = 1.45 + j*2.08;
-            double x = side * (base + split * (19.8 - j*1.32) + 9*u*u + wave*(.42 + u*.91));
-            double depth = z - 13*u*u + .48*wave;
-            double w = side * (1.39 - .58*split + .42*wave);
-            double shine = .44 + .34*sin(18*u-6*t+j) + .2*sin(52*u - 12*t + j*4);
-            var r = new Section(x-w*3, y, depth+.45, w*6, 0, 0x04ff1002, 0x33ff2b00);
-            var m = new Section(x-w, y, depth, w*2, 0, 0xfaff7200, 0xf8c21600);
-            var c = new Section(x-w*.81, y, depth-.15, w*(.28+shine), 0,
-                    alpha(0xfff392, .55+.45*shine), 0x61ff8503);
-            join(rim, r);
-            join(mantle, m);
-            join(core, c);
-            rim = r;
-            mantle = m;
-            core = c;
+    private record Pool(double x, double y, double z, int color) {
+        void emit(Surface out) { out.vertex(x, y, z, color); }
+    }
+
+    // Sample the whole sheet once per grid point so adjacent cracks and coalescing streams share edges.
+    private void cascade(int side) {
+        for (int j = 0; j < 4; j++) {
+            glow(side*(22 + 4*j), -21 + 6*j, -7*j, 17, 32,
+                    alpha(0xf93d04, (.13 + .28*p)*(.9 + .1*sin(t*4+j))));
         }
+        Pool[] row = new Pool[41];
+        for (int i = 0; i <= 82; i++) {
+            Pool left = null, aboveLeft = null;
+            double u = i/82.;
+            double wave = sin(13*u - 3*t + side) + .37*sin(36*u - 8*t + side*3);
+            double split = sat(p*1.25 + .37*u - .25 + wave*.04);
+            double bank = split*(21 + 2*wave + side*1.2) + 8*u*u;
+            double width = 17.6 - 7.3*split + 1.5*sin(u*13 + side*4);
+            for (int j = 0; j < row.length; j++) {
+                double v = j/40.;
+                // Follow the current, accelerating downwards. Shear breaks the skin into drifting plates.
+                double flow = 36*log1p(u*1.8) - 9*t + side*5;
+                double cross = v*14 + 1.3*sin(flow*.51+v*4) + .74*sin(flow + v*12);
+                double vein = sin(cross*1.7 + cos(flow*.81)) + sin(flow*.67 + cos(1.4*cross))
+                        + .83*sin(3.6*cross + 1.2*flow) + .47*sin(5*cross - 2.65*flow);
+                double heat = 1 - .51*abs(vein) + .16*sin(cross*.87+flow*.37);
+                double lip = 16 + split*(5*sin(v*19 + t*2 + side) - 5*v + 3*cos(v*7 + t));
+                double x = side*(bank + v*width + v*wave + .19*vein*(v+split));
+                double y = lip*(1-u) - u*36;
+                double z = 2 - 15*u*u + wave + .52*vein - split*4*v;
+                var point = new Pool(x, y, z, lava(heat, sat((1-u)*10)*sat((1-v)*14)));
+                if (i > 0 && j > 0) {
+                    aboveLeft.emit(out);
+                    row[j].emit(out);
+                    point.emit(out);
+                    left.emit(out);
+                }
+                aboveLeft = row[j];
+                left = row[j] = point;
+            }
+        }
+    }
+
+    private static int lava(double heat, double opacity) {
+        int red = (int)(33 + 222*sat(heat*1.8));
+        int green = (int)(9 + 219*sat((heat-.38)*1.54));
+        int blue = (int)(19 + 119*sat((heat-.92)*5));
+        return alpha(red << 16 | green << 8 | blue, opacity);
     }
 
     // Wide banks below the flight deck twist into two tapered, rolling streams at the sill.
@@ -284,13 +304,13 @@ public final class GateVista {
             for (int j = 0; j < 3; j++) {
                 for (int i = 0; i < 36; i++) {
                     double u = (i/36. + t*(.018 + p*.09) + j*.21 + side*.06 + 1) % 1;
-                    double turn = 8*u + j*1.37 + 1.25*t + side*.78;
+                    double turn = 7*u + j*1.37 + 1.25*t + side*.78;
                     double lift = p * u*u;
                     double span = (1 - u)*28 + 4;
-                    double x = side * (span + (5 + 3*u)*cos(turn) + 3*sin(4*u) + 2*sin(i*34.));
-                    double y = -26 + 4.6*sin(turn) + lift*17 - 4*j*(1-u) + 2*sin(i*17.);
+                    double x = side * (span + (6 - 4*u)*cos(turn) + 3*sin(4*u) + 2*sin(i*34.));
+                    double y = -26 + 4.6*sin(turn) + lift*13 - 4*j*(1-u) + 2*sin(i*17.);
                     double z = -54*(1-u) - 4 + 3*sin(turn + .6);
-                    double scale = (1 - lift*.61) * (4.5 + 5*noise(i+41*j));
+                    double scale = (1 - lift*.47) * (4.5 + 5*noise(i+41*j));
                     double density = sat((1-u)*16)*sat(u*8);
                     glow(x, y+scale*.28, z+.27, scale*1.4, scale, alpha(0x953317, .24*density));
                     glow(x, y, z, scale*1.38, scale, alpha(0x100d1a, .95*density));
