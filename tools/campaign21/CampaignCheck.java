@@ -3,6 +3,7 @@ package dev.beijong.mcblack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -10,22 +11,22 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.entity.Display;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.entity.player.Input;
-import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 public final class CampaignCheck implements FabricClientGameTest {
     private final List<ScriptCrew> crew = new ArrayList<>();
@@ -36,6 +37,12 @@ public final class CampaignCheck implements FabricClientGameTest {
     private final boolean retreat = Boolean.getBoolean("mcblack.retreat");
     private volatile String hud = "";
     private Map<BlockPos, BlockState> built;
+    private Set<UUID> manifest;
+    private volatile int rotorChanges;
+    private Level lastRotorWorld;
+    private long lastRotorNanos;
+    private volatile int serverTicks;
+    private int previousRotorTick;
     private static final BlockPos BARREL = new BlockPos(-1, 0, -3);
     private static final BlockPos PLANK = new BlockPos(-5, -1, -1);
 
@@ -50,7 +57,22 @@ public final class CampaignCheck implements FabricClientGameTest {
             world.getConnection().waitForChunksDownload();
             id = client.computeOnClient(mc -> mc.player.getUUID());
             client.getInput().resizeWindow(1152, 648);
-            client.runOnClient(mc -> mc.options.guiScale().set(2));
+            client.runOnClient(mc -> {
+                mc.options.guiScale().set(2);
+                mc.getSoundManager().addListener((sound, event, radius, relative) -> {
+                    if (!sound.getIdentifier().getPath().equals("entity.phantom.flap") || mc.level == null) return;
+                    long now = System.nanoTime();
+                    int tick = serverTicks;
+                    if (lastRotorWorld != null && lastRotorWorld.dimension() != mc.level.dimension()) {
+                        rotorChanges++;
+                        log("rotor sound events across worlds: " + (now - lastRotorNanos) / 1_000_000 + " ms apart, "
+                                + (tick - previousRotorTick) + " intervening server tick ends");
+                    }
+                    lastRotorWorld = mc.level;
+                    lastRotorNanos = now;
+                    previousRotorTick = tick;
+                });
+            });
             try {
                 server.runOnServer(s -> {
                     for (int i = 1; i <= 6; i++) crew.add(ScriptCrew.join(s, i));
@@ -74,7 +96,6 @@ public final class CampaignCheck implements FabricClientGameTest {
         log("PASS");
     }
 
-
     private void campaign() {
         assemble();
         takeoff();
@@ -87,12 +108,23 @@ public final class CampaignCheck implements FabricClientGameTest {
         wide(465);
         descend();
         click(-3, 2, 1);
+        server.runOnServer(s -> aircraft.player(id).teleportTo(.5, 60, 543.5));
+        client.waitTicks(5);
+        client.getInput().lookAt(0, 15);
+        capture("last-pearl");
+        server.runOnServer(s -> aircraft.player(id).teleportTo(.5, 60, 545.5));
+        client.waitTicks(5);
         click(0, 3, 0);
         client.getInput().lookAt(0, -35);
         client.waitTicks(62);
         capture("opened");
         returnToDeck();
+        server.runOnServer(s -> stepOutside());
+        client.getInput().lookAt(0, 4);
+        client.waitTicks(8);
         cross(true);
+        client.waitTicks(35);
+        capture("island");
     }
 
     private void assemble() {
@@ -125,7 +157,8 @@ public final class CampaignCheck implements FabricClientGameTest {
         command("assemble");
         server.runOnServer(s -> {
             built = Map.copyOf(aircraft.blocks);
-            check(built.containsKey(new BlockPos(-3, -1, -2)), "missing player addition");
+            var plank = built.get(new BlockPos(-3, -1, -2));
+            check(plank != null && plank.is(Blocks.OAK_PLANKS), "missing player addition");
             check(built.containsKey(PLANK) && built.get(PLANK).is(Blocks.OAK_PLANKS), "missing added plank");
             check(!built.containsKey(new BlockPos(-2, 0, -2)), "removed panel reappeared");
             check(aircraft.cargo.get(BARREL).countItem(Items.COAL) == 11, "cargo missing");
@@ -138,6 +171,7 @@ public final class CampaignCheck implements FabricClientGameTest {
         server.runOnServer(s -> {
             for (int i = 0; i < crew.size(); i++) crew.get(i).command(s, i == 0 ? "pilot" : i == 1 ? "copilot" : "board");
             check(aircraft.flight.aboard() == 7, "7 on deck");
+            if (manifest == null) manifest = Set.copyOf(aircraft.flight.crew().keySet());
             crew.getFirst().player().setYRot(0);
             crew.getFirst().verticalInput(true, false);
         });
@@ -149,14 +183,22 @@ public final class CampaignCheck implements FabricClientGameTest {
         });
     }
 
+    // Local steps on the live moving deck. The first cabin spot and the right sill
+    // are both on Z=0. The oak extension is the adjacent row, Z=-1.
+    private void stepOutside() {
+        var f = aircraft.flight;
+        Flight.Deck deck = (x, y, z) -> aircraft.blocks.containsKey(new BlockPos(x, y, z));
+        var steps = (int) Math.round((f.crew().get(id).x() + 5) * 5);
+        for (int i = 0; i < 5; i++) f.walk(id, -1, 0, f.yaw(), false, deck);
+        for (int i = 0; i < steps; i++) f.walk(id, 0, -1, f.yaw(), false, deck);
+        check(f.crew().get(id).x() < -4.5, "stand on the added platform");
+    }
+
     private void nether() {
         server.runOnServer(s -> {
             var f = aircraft.flight;
             f.holdAt(new Flight.Point(.5, 145, 661.5));
-            Flight.Deck deck = (x, y, z) -> aircraft.blocks.containsKey(new BlockPos(x, y, z));
-            for (int i = 0; i < 5; i++) f.walk(id, -1, 0, 0, false, deck);
-            for (int i = 0; i < 30; i++) f.walk(id, 0, -1, 0, false, deck);
-            check(f.crew().get(id).x() < -4.5, "stand on the added platform");
+            stepOutside();
             crew.getFirst().command(s, "ladder");
         });
         client.getInput().lookAt(-7, 5);
@@ -165,6 +207,14 @@ public final class CampaignCheck implements FabricClientGameTest {
         client.waitTicks(45);
         capture("parting");
         cross(false);
+        client.getInput().lookAt(-12, 16);
+        server.runOnServer(s -> pilot(true));
+        client.waitTicks(60);
+        server.runOnServer(s -> {
+            pilot(false);
+            check(aircraft.flight.position().z() > 30, "still controllable after first gate");
+        });
+        capture("nether-cruise");
     }
 
     private Map<UUID, Flight.Point> aboard;
@@ -179,9 +229,11 @@ public final class CampaignCheck implements FabricClientGameTest {
     private ServerLevel source;
 
     private void cross(boolean end) {
+        int previousSounds = rotorChanges;
         server.runOnServer(s -> {
             check(aircraft.flight.aboard() == 7 && aircraft.ladder.deployed(), "seven and ladder before crossing");
             aboard = Map.copyOf(aircraft.flight.crew());
+            check(aboard.keySet().equals(manifest), "the same seven who left the helipad");
             source = aircraft.level;
             lastApproach = exit = coast = null;
             crew.getFirst().player().setYRot(3);
@@ -193,6 +245,7 @@ public final class CampaignCheck implements FabricClientGameTest {
         client.waitTicks(25);
         capture(end ? "end" : "nether");
         log("exit client " + hud);
+        check(rotorChanges > previousSounds, "received rotor events on both sides");
         server.runOnServer(s -> {
             var f = aircraft.flight;
             var level = aircraft.level;
@@ -247,11 +300,12 @@ public final class CampaignCheck implements FabricClientGameTest {
 
     private void skipNarrow() {
         server.runOnServer(s -> {
+            stepOutside();
             aircraft.flight.holdAt(new Flight.Point(.5, 75, 286.5));
             crew.getFirst().player().setYRot(0);
         });
-        client.getInput().lookAt(0, 35);
-        client.waitTicks(14);
+        client.getInput().lookAt(-6, 47);
+        client.waitTicks(28);
         log("before narrow " + hud);
         check(hud.contains("窄台"), hud);
         capture("narrow");
@@ -264,6 +318,9 @@ public final class CampaignCheck implements FabricClientGameTest {
             check(((Container) aircraft.level.getBlockEntity(NARROW)).countItem(Items.ENDER_PEARL) == 2,
                     "narrow chest untouched");
             log("skipped narrow " + f.position() + " " + aircraft.status());
+            Flight.Deck deck = (x, y, z) -> aircraft.blocks.containsKey(new BlockPos(x, y, z));
+            for (int i = 0; i < 30; i++) f.walk(id, 0, 1, f.yaw(), false, deck);
+            for (int i = 0; i < 5; i++) f.walk(id, 1, 0, f.yaw(), false, deck);
         });
     }
 
@@ -353,8 +410,11 @@ public final class CampaignCheck implements FabricClientGameTest {
             var level = aircraft.level;
             check(p.getMainHandItem().is(Items.ENDER_PEARL) && p.getMainHandItem().getCount() == 1,
                     "carrying one spare pearl");
+            // Stay clear of the return route so that random vanilla drops can't
+            // accidentally refill the hand before we use the replacements.
+            p.teleportTo(5.5, 60, 548.5);
             p.kill(level);
-            var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(-2, 59, 543, 3, 64, 548));
+            var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(4, 59, 547, 7, 64, 550));
             check(drops.stream().filter(i -> i.getItem().is(Items.ENDER_PEARL))
                     .mapToInt(i -> i.getItem().getCount()).sum() == 1, "dropped one pearl on frame");
             log("dropped one pearl at " + p.position() + " " + aircraft.status());
@@ -371,8 +431,8 @@ public final class CampaignCheck implements FabricClientGameTest {
             check(aircraft == BlackEscape.current() && aircraft.blocks.equals(built) &&
                     aircraft.cargo.get(BARREL).countItem(Items.COAL) == 11, "shared reserves intact");
             check(aircraft.status().contains("1/3") && aircraft.level.getBlockState(new BlockPos(3, 60, 547))
-                    .is(Blocks.SEA_LANTERN), "right socket still lit");
-            log("respawn on deck " + p.position() + " empty pockets, 11 coal, right socket lit " + aircraft.status());
+                    .is(Blocks.SEA_LANTERN), "X=3 socket still lit");
+            log("respawn on deck " + p.position() + " empty pockets, 11 coal, X=3 socket lit " + aircraft.status());
         });
         capture("respawn");
     }
@@ -423,7 +483,7 @@ public final class CampaignCheck implements FabricClientGameTest {
         });
         client.waitTicks(5);
         var input = client.getInput();
-        input.lookAt(-90, -50);
+        input.lookAt(8, 50);
         input.holdKeyFor(o -> o.keyJump, 16);
         client.waitTicks(5);
         check(server.computeOnServer(s -> aircraft.climbing(id)), "grabbed rope from frame");
@@ -434,7 +494,6 @@ public final class CampaignCheck implements FabricClientGameTest {
         server.runOnServer(s -> {
             check(aircraft.flight.aboard() == 7 && !aircraft.climbing(id), "back on deck");
         });
-        client.getInput().lookAt(0, -12);
         client.waitTicks(7);
         log("back on board " + hud);
         check(hud.contains("7/7") && hud.contains("3/3"), hud);
@@ -446,7 +505,6 @@ public final class CampaignCheck implements FabricClientGameTest {
         command("assemble");
         takeoff();
         server.runOnServer(s -> {
-            aircraft = BlackEscape.current();
             built = Map.copyOf(aircraft.blocks);
             var before = aircraft.flight.position();
             aircraft.flight.relocate(new Flight.Point(.5, 75, 392.5));
@@ -527,6 +585,7 @@ public final class CampaignCheck implements FabricClientGameTest {
     }
 
     private void observe(MinecraftServer s) {
+        serverTicks++;
         crew.forEach(ScriptCrew::tickConnection);
         if (source == null || crew.isEmpty()) return;
         var f = aircraft.flight;
