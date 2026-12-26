@@ -38,7 +38,7 @@ public final class Flight {
             }
             case COPILOT -> {
                 copilot = id;
-                yield new Point(-1, 0, 2);
+                yield new Point(-2, 0, 2);
             }
             case CABIN -> CABIN.stream().filter(p -> !crew.containsValue(p)).findFirst().orElseThrow();
         });

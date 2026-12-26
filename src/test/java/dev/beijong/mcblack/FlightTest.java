@@ -108,7 +108,7 @@ class FlightTest {
         assertEquals(-90, flight.bearing(0.5, 700), 0.01);
         assertEquals(-1.5, flight.passenger(pilot).x(), 0.001);
         assertEquals(1.5, flight.passenger(pilot).z(), 0.001);
-        assertEquals(-0.5, flight.passenger(copilot).z(), 0.001);
+        assertEquals(-1.5, flight.passenger(copilot).z(), 0.001);
         tick(40, new Flight.Controls(1, 0, false, false, 90));
         assertTrue(flight.position().x() < -19);
         assertEquals(0.5, flight.position().z(), 0.001);

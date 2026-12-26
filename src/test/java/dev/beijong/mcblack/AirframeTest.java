@@ -56,6 +56,19 @@ final class AirframeTest {
         }
     }
 
+    @Test void copilotCanFollowTheSpotlightAsItSwingsTowardTheLadder() {
+        Flight flight = new Flight();
+        var id = new java.util.UUID(0, 1);
+        assertTrue(flight.board(id, Flight.Role.COPILOT));
+        var seat = flight.crew().get(id);
+        // 预演约 12.97 秒，光斑正从街沿向梯脚收近。取相对甲板的位置。
+        for (double t = 0; t < 1; t += .002) {
+            assertFalse(occupied(seat.x() * (1 - t) - 8.75 * t,
+                    (seat.y() + 1.62) * (1 - t) - 8.5 * t,
+                    seat.z() * (1 - t) + .85 * t), "副驾侧窗下沿遮住光斑中心");
+        }
+    }
+
     @Test void crewAtDoorEdgeCanSeeLadderFoot() {
         for (double t = 0; t < 1; t += 0.002)
             assertFalse(occupied(-2.5 - .1 * t, 1.62 - 9.62 * t, 0), "舱门边沿遮住梯脚");
