@@ -13,6 +13,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -52,6 +54,8 @@ public final class EndCheck implements FabricClientGameTest {
                 approach();
                 sites();
                 install();
+                crossing();
+                stage();
             } finally {
                 server.runOnServer(s -> {
                     crew.forEach(bot -> bot.disconnect(s));
@@ -138,12 +142,14 @@ public final class EndCheck implements FabricClientGameTest {
             var player = aircraft.player(id);
             log("ladder landed " + player.position() + " " + aircraft.status());
             check(aircraft.flight.aboard() == 6 && !aircraft.climbing(id) && Math.abs(player.getY() - 60) < .2, "ladder descent");
-            player.teleportTo(.5, 60, 545.5);
+            player.teleportTo(.5, 60, 543.5);
         });
         client.waitTicks(8);
         input.pressKey(o -> o.keyHotbarSlots[4]);
         input.lookAt(0, 15);
         capture("sockets");
+        server.runOnServer(s -> aircraft.player(id).teleportTo(.5, 60, 545.5));
+        client.waitTicks(6);
         click(3, 1);
         click(3, 1);
         click(-3, 2);
@@ -169,8 +175,134 @@ public final class EndCheck implements FabricClientGameTest {
         });
     }
 
+    private Map<UUID, Flight.Point> aboard;
+    private Flight.Point lastApproach, exit, coast;
+    private double entryYaw, exitYaw;
+
+    private void pilot(boolean forward) {
+        var input = new Input(forward, false, false, false, false, false, false);
+        crew.getFirst().player().connection.handlePlayerInput(new ServerboundPlayerInputPacket(input));
+    }
+
+    private void blocked(boolean hanging) {
+        server.runOnServer(s -> pilot(true));
+        client.waitTicks(25);
+        server.runOnServer(s -> {
+            pilot(false);
+            var f = aircraft.flight;
+            log("held hanging=" + hanging + " " + f.position() + " " + aircraft.status());
+            check(aircraft.level.dimension() == Level.NETHER && f.position().z() >= 549.8 && f.position().z() < 550.5,
+                    "six held at gate");
+            check(aircraft.status().contains("还差1人") && f.aboard() == 6 && aircraft.climbing(id) == hanging,
+                    "missing one");
+            f.holdAt(PICKUP);
+            // A discontinuous reset excites the old swing. Lower a fresh line after returning.
+            if (!hanging) {
+                crew.getFirst().command(s, "haul");
+                crew.getFirst().command(s, "ladder");
+            }
+        });
+        client.waitTicks(10);
+    }
+
+    private void crossing() {
+        blocked(false);
+        server.runOnServer(s -> {
+            var foot = aircraft.ladder.foot();
+            log("ladder foot " + foot);
+            aircraft.player(id).teleportTo(foot.x(), 60, foot.z());
+        });
+        client.waitTicks(5);
+        var input = client.getInput();
+        input.lookAt(-90, -50);
+        input.holdKeyFor(o -> o.keyJump, 16);
+        client.waitTicks(5);
+        check(server.computeOnServer(s -> aircraft.climbing(id)), "grabbed rope from frame");
+        capture("hanging");
+        blocked(true);
+        input.holdKeyFor(o -> o.keyJump, 73);
+        client.waitTicks(8);
+        server.runOnServer(s -> {
+            check(aircraft.flight.aboard() == 7 && !aircraft.climbing(id), "back on deck");
+            aboard = Map.copyOf(aircraft.flight.crew());
+            crew.getFirst().player().setYRot(3);
+            pilot(true);
+        });
+        client.waitFor(mc -> mc.level != null && mc.level.dimension() == Level.END, 480);
+        server.runOnServer(s -> pilot(false));
+        client.waitFor(mc -> mc.level != null && mc.level.players().size() == 7, 300);
+        client.waitTicks(20);
+        input.lookAt(0, 10);
+        capture("exit");
+        server.runOnServer(s -> {
+            var level = aircraft.level;
+            log("in End " + aircraft.status());
+            check(level.dimension() == Level.END && BlackEscape.current() == aircraft, "aircraft identity");
+            check(aircraft.flight.crew().equals(aboard) && aircraft.blocks.equals(built), "unchanged local crew and platform");
+            check(aircraft.cargo.get(BARREL).countItem(Items.COAL) == 11 && aircraft.ladder.deployed(), "cargo and ladder");
+            for (var uuid : aboard.keySet()) {
+                var player = aircraft.player(uuid);
+                check(player != null && player.isAlive() && !player.isChangingDimension(), "ACK " + uuid);
+                check(s.getLevel(Level.NETHER).getPlayerByUUID(uuid) == null, "abandoned crew member");
+            }
+            check(lastApproach.z() > 549 && lastApproach.z() < 550.5, "entered from approach");
+            check(exit.equals(new Flight.Point(.5, 100, -111.5)) && coast.z() > -111, "lost forward speed");
+            check(Math.abs(entryYaw - 3) < .2 && Math.abs(exitYaw - entryYaw) < .2, "lost heading");
+        });
+    }
+
+    private void stage() {
+        server.runOnServer(s -> {
+            var end = aircraft.level;
+            for (var pos : BlockPos.betweenClosed(-16, 86, -128, 16, 114, -65)) {
+                if (!end.getBlockState(pos).isAir()) throw new AssertionError("exit obstruction " + pos);
+            }
+            check(end.getBlockEntity(new BlockPos(-11, 79, -90)) instanceof Container stock
+                    && stock.countItem(Items.BOW) >= 7 && stock.countItem(Items.COAL) >= 8, "gear for all seven");
+            check(end.getDragonFight() != null && !end.getDragonFight().hasPreviouslyKilledDragon(), "vanilla dragon fight");
+            log("clear corridor, seven kits and vanilla fight " + aircraft.status());
+        });
+        check(hud.contains("整备台") && hud.contains("7/7"), hud);
+        for (int i = 0; i < 40 && server.computeOnServer(s -> aircraft.level.getDragons().isEmpty()); i++)
+            client.waitTicks(10);
+        server.runOnServer(s -> {
+            var level = aircraft.level;
+            check(level.getDragons().size() == 1, "live vanilla dragon on new world");
+            int crystals = 0, caged = 0;
+            for (var entity : level.getAllEntities()) {
+                if (!(entity instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal)) continue;
+                crystals++;
+                var center = entity.blockPosition();
+                for (var cell : BlockPos.betweenClosed(center.offset(-2, 0, -2), center.offset(2, 3, 2))) {
+                    if (level.getBlockState(cell).is(Blocks.IRON_BARS)) { caged++; break; }
+                }
+            }
+            log("vanilla dragon and " + crystals + " crystals including " + caged + " cages");
+            check(crystals > caged && caged > 0, "open and caged crystals");
+            // Isolate the vanilla victory event from the actual battle.
+            level.getDragons().getFirst().kill(level);
+        });
+        client.waitTicks(12);
+        capture("return");
+        log("victory " + hud);
+        check(hud.contains("中央返回门"), hud);
+    }
+
     private void observe(MinecraftServer s) {
         crew.forEach(ScriptCrew::tickConnection);
+        if (aboard == null || crew.isEmpty()) return;
+        var f = aircraft.flight;
+        if (aircraft.level.dimension() == Level.NETHER) {
+            lastApproach = f.position();
+            entryYaw = f.yaw();
+        } else if (exit == null) {
+            exit = f.position();
+            exitYaw = f.yaw();
+            log("last approach " + lastApproach + " yaw=" + entryYaw + ", exit " + exit + " yaw=" + exitYaw);
+        } else if (coast == null) {
+            coast = f.position();
+            log("next tick " + coast);
+        }
     }
 
     private void command(String action) {
