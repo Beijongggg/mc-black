@@ -7,9 +7,11 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.player.Input;
 
 import java.util.UUID;
 
@@ -28,6 +30,11 @@ record ScriptCrew(ServerPlayer player, EmbeddedChannel channel) {
 
     void command(MinecraftServer server, String command) {
         server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "black " + command);
+    }
+
+    void descend(boolean down) {
+        var input = new Input(false, false, false, false, false, down, false);
+        player.connection.handlePlayerInput(new ServerboundPlayerInputPacket(input));
     }
 
     void acknowledge() {

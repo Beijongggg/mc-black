@@ -50,8 +50,11 @@ public final class FlightCheck implements FabricClientGameTest {
                 });
                 client.waitFor(mc -> mc.level.players().size() == 7, 60);
                 checkHelipad();
+                // A separate flat field four blocks below the helipad, with a gap between them.
+                server.runCommand("fill -20 154 17 25 154 65 minecraft:grass_block");
                 editAndAssemble();
                 flyWithSeven();
+                landAndUnpack();
             } finally {
                 server.runOnServer(s -> {
                     crew.forEach(bot -> bot.disconnect(s));
@@ -114,8 +117,12 @@ public final class FlightCheck implements FabricClientGameTest {
                 && mc.level.getBlockState(new BlockPos(0, 159, 0)).isAir()), "assembly left blocks behind");
         command("pilot");
         server.runOnServer(s -> {
-            for (int i = 0; i < crew.size(); i++) crew.get(i).command(s, i == 0 ? "copilot" : "board");
+            for (int i = 0; i < 4; i++) crew.get(i).command(s, i == 0 ? "copilot" : "board");
         });
+        client.getInput().lookAt(0, 25);
+        client.waitTicks(10);
+        flyWithFive();
+        server.runOnServer(s -> crew.subList(4, 6).forEach(bot -> bot.command(s, "board")));
         client.waitTicks(12);
         var seats = positions("boarded");
         check(seats.stream().distinct().count() == 7, "overlapping crew");
@@ -123,6 +130,26 @@ public final class FlightCheck implements FabricClientGameTest {
         capture("boarded");
         check(hud.contains("7/7") && hud.contains("油") && hud.contains("%") && hud.contains("↑"),
                 "incomplete cockpit readout: " + hud);
+    }
+
+    private void flyWithFive() {
+        var waiting = positions("five-boarded").subList(5, 7);
+        check(waiting.stream().allMatch(p -> p.y == 159), "two should still be on the pad");
+        var input = client.getInput();
+        input.holdKeyFor(o -> o.keyJump, 79);
+        client.waitTicks(10);
+        var lifted = positions("five-airborne");
+        capture("five");
+        check(lifted.subList(0, 5).stream().allMatch(p -> p.y > 163)
+                && lifted.subList(5, 7).equals(waiting), "first flight must leave two behind");
+        check(hud.contains("5/7") && hud.contains("还差2人"), "wrong headcount: " + hud);
+        server.runOnServer(s -> crew.get(5).command(s, "board"));
+        client.waitTicks(8);
+        check(hud.contains("5/7") && positions("attempt-from-ground").subList(5, 7).equals(waiting),
+                "an airborne cabin must not pull in a latecomer");
+        input.holdKeyFor(o -> o.keyShift, 34);
+        client.waitTicks(8);
+        check(hud.contains("怠速"), "did not return to pad");
     }
 
     private void flyWithSeven() {
@@ -152,9 +179,46 @@ public final class FlightCheck implements FabricClientGameTest {
                 "pilot client lost crew");
         client.waitTicks(14);
         check(airborne.equals(positions("hover")), "hover drift");
-        input.holdKeyFor(o -> o.keyShift, 34);
+    }
+
+    private void landAndUnpack() {
+        var input = client.getInput();
+        input.holdKeyFor(o -> o.keyUp, 52);
+        client.waitTicks(15);
+        var cruise = positions("cruise");
+        check(cruise.stream().allMatch(p -> p.z > 27), "crew did not follow forward flight");
+        input.holdKeyFor(o -> o.keyLeft, 15);
+        client.waitTicks(12);
+        var strafe = positions("strafe");
+        check(strafe.getFirst().x > cruise.getFirst().x + 4, "no lateral movement");
+        capture("approach");
+        command("board");
+        server.runOnServer(s -> crew.getFirst().command(s, "pilot"));
+        input.lookAt(172, 4);
+        client.waitTicks(12);
+        capture("handoff");
+        server.runOnServer(s -> crew.getFirst().descend(true));
+        client.waitTicks(52);
+        server.runOnServer(s -> crew.getFirst().descend(false));
         client.waitTicks(8);
-        check(hud.contains("怠速"), "not landed");
+        var landed = positions("new-pilot-landing");
+        check(hud.contains("怠速") && landed.stream().allMatch(p -> Math.abs(p.y - 156) < .1),
+                "relief pilot did not land on grass");
+        server.runOnServer(s -> crew.forEach(bot -> bot.command(s, "leave")));
+        command("leave");
+        command("disassemble");
+        var deck = BlockPos.containing(landed.get(1)).offset(-1, 0, -2);
+        log("restored at " + deck);
+        server.runOnServer(s -> {
+            var level = s.overworld();
+            check(level.getBlockState(deck.below()).is(Blocks.LODESTONE), "missing controller after flight");
+            check(level.getBlockState(deck.offset(-3, -1, -2)).is(Blocks.OAK_PLANKS), "lost added plank");
+            check(level.getBlockState(deck.offset(-2, 0, -2)).isAir(), "removed panel reappeared");
+            check(level.getBlockState(new BlockPos(0, 158, 0)).is(Blocks.CONCRETE.gray()),
+                    "took the helipad with us");
+        });
+        input.lookAt(deck.offset(-3, -1, -2));
+        capture("restored");
     }
 
     private List<Vec3> positions(String step) {
