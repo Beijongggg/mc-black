@@ -1,5 +1,6 @@
 package dev.beijong.mcblack;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +46,10 @@ public final class GateClient implements ClientModInitializer {
             if (active.isEmpty()) return;
             var dimension = context.level().dimension().identifier();
             var frames = active.values().stream().map(Sample::frame)
-                    .filter(frame -> frame.dimension().equals(dimension)).toList();
+                    .filter(frame -> frame.dimension().equals(dimension))
+                    // The flight line runs along +Z. Submit whole gates from the far end first.
+                    .sorted(Comparator.comparingInt((GateSync.Frame f) -> f.center().getZ()).reversed())
+                    .toList();
             context.levelState().setData(GATES, frames);
         });
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
