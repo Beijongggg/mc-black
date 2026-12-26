@@ -6,17 +6,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class FuelTest {
     private final Flight flight = new Flight();
-    private final UUID pilot = UUID.randomUUID();
+    private final UUID pilot = UUID.randomUUID(), copilot = UUID.randomUUID();
     private final Flight.Controls up = new Flight.Controls(0, 0, true, false, 0);
     private final Flight.Controls hover = new Flight.Controls(0, 0, false, false, 0);
     private final Flight.Airspace field = new FlightTest.FlatField(160);
 
     private void run(int ticks, Flight.Controls input, boolean lamp) {
-        for (int i = 0; i < ticks; i++) flight.tick(pilot, input, field, lamp);
+        if (lamp != flight.lampOn()) assertTrue(flight.lamp(copilot, lamp));
+        assertEquals(lamp, flight.lampOn());
+        for (int i = 0; i < ticks; i++) flight.tick(pilot, input, field);
     }
 
     @Test void fortySecondsOnGroundCostTenSecondsHoveringWithAndWithoutLamp() {
         int start = flight.fuelHeat();
+        assertTrue(flight.board(copilot, Flight.Role.COPILOT));
         run(800, hover, false);
         assertEquals(8000, start - flight.fuelHeat());
         run(800, hover, true);
@@ -110,6 +113,7 @@ class FuelTest {
 
     @Test void startingFuelCanSkipTheFirstYardOrCoverTwoFortySecondTripsAndARelaunch() {
         flight.board(pilot, Flight.Role.PILOT);
+        assertTrue(flight.board(copilot, Flight.Role.COPILOT));
         run(60, up, true);
         run(700, new Flight.Controls(1, 0, false, false, 0), true);
         assertTrue(flight.position().z() > 420);

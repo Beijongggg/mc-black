@@ -86,12 +86,13 @@ public final class Flight {
     }
 
     /** Pay for spin-up, level cruise, approach and two seconds of braking. */
-    public void recover(Point entry, BlockPos supply) {
+    public void recover(Point entry, BlockPos supply, Airspace sky) {
         position = entry;
         yaw = roll = pitch = 0;
         double distance = Math.hypot(supply.getX() + .5 - entry.x, supply.getZ() + .5 - entry.z);
         double descent = Math.abs(supply.getY() + 2 - entry.y);
         restart(5 + (int) Math.ceil(distance / 13 + descent / 5));
+        if (!sky.supported(entry)) spool = SPOOL_TICKS;
     }
 
     public boolean stranded(boolean inFog, boolean usableFuel) {
@@ -285,14 +286,10 @@ public final class Flight {
     }
 
     public void tick(UUID id, Controls input, Airspace sky) {
-        tick(id, input, sky, lampOn);
-    }
-
-    public void tick(UUID id, Controls input, Airspace sky, boolean lamp) {
         boolean piloted = pilot != null && pilot.equals(id);
         boolean idling = landed() && !(piloted && input.up && !input.down);
         boolean aboveReserve = heat > CAPACITY / 5;
-        heat = Math.max(0, heat - (idling ? 1 : 4) * (lamp ? 13 : 10));
+        heat = Math.max(0, heat - (idling ? 1 : 4) * (lampOn ? 13 : 10));
         if (lampOn && heat == 0) lamp(copilot, false);
         alarm = aboveReserve && heat <= CAPACITY / 5;
         coasting = heat == 0 ? Math.min(60, coasting + 1) : 0;

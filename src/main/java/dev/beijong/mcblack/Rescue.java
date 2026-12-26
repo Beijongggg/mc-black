@@ -58,7 +58,7 @@ final class Rescue {
         if (hit.getType() != HitResult.Type.MISS) ladder.stopAt(start.distanceTo(hit.getLocation()));
         render();
         for (var p : sortie.level.players()) {
-            if (!p.isAlive() || p.isSpectator() || p.isPassenger()) continue;
+            if (!sortie.crewMember(p.getUUID()) || !p.isAlive() || p.isSpectator() || p.isPassenger()) continue;
             var input = p.getLastClientInput();
             UUID id = p.getUUID();
             if (!ladder.holding(id)) {

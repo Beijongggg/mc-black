@@ -44,7 +44,7 @@ public final class SupplySite {
         return center.offset(chest(kind));
     }
 
-    private static BlockPos chest(Kind kind) {
+    static BlockPos chest(Kind kind) {
         return open(kind) ? new BlockPos(-11, 1, 0) : new BlockPos(0, 1, 3);
     }
 

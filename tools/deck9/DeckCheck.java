@@ -121,7 +121,10 @@ public final class DeckCheck implements FabricClientGameTest {
         input.holdKeyFor(o -> o.keyLeft, 3);
         client.waitTicks(4);
         var outer = position("extension");
-        check(outer.x > 3.4 && Math.abs(outer.y - height) < .15, "extension did not carry walker");
+        // A one-sided extension tilts the aircraft. Compare feet against the local deck plane.
+        var local = server.computeOnServer(s -> BlackEscape.current().flight().local(outer.x, outer.y, outer.z));
+        System.out.println("[deck9] extension in deck coordinates " + local);
+        check(outer.x > 3.4 && Math.abs(local.y()) < .15, "extension did not carry walker");
         input.holdKeyFor(o -> o.keyRight, 6);
         client.waitTicks(4);
         input.pressKey(o -> o.keyHotbarSlots[1]);

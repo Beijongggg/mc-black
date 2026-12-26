@@ -8,7 +8,7 @@ echo "[end16] $work"
 cp -r build.gradle settings.gradle gradle.properties gradle gradlew src "$work/"
 checks="$work/src/client/java/dev/beijong/mcblack"
 mkdir -p "$checks"
-cp tools/end16/EndCheck.java "$checks/"
+cp tools/end16/EndCheck.java tools/gates/GateBoarding.java "$checks/"
 sed 's/package dev.beijong.mcblack.checks;/package dev.beijong.mcblack;/' tools/flight8/ScriptCrew.java > "$checks/ScriptCrew.java"
 cd "$work"
 jq '.entrypoints["fabric-client-gametest"] = ["dev.beijong.mcblack.EndCheck"]' src/main/resources/fabric.mod.json > check.json

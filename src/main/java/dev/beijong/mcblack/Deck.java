@@ -1,5 +1,6 @@
 package dev.beijong.mcblack;
 
+import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -46,6 +47,32 @@ final class Deck {
         return nearest;
     }
 
+    // Walk from the cabin to a standing position, then use the very same ray as /black cut or use.
+    boolean reachable(BlockPos target) {
+        if (target.getY() >= 4) return false;
+        var parts = sortie.blocks.keySet();
+        var queue = new ArrayDeque<BlockPos>();
+        var visited = new HashSet<BlockPos>();
+        for (var seat : Flight.seats()) queue.add(BlockPos.containing(seat.x(), 0, seat.z()));
+        while (!queue.isEmpty()) {
+            var feet = queue.remove();
+            if (!visited.add(feet) || !parts.contains(feet.below())
+                    || parts.contains(feet) || parts.contains(feet.above())) continue;
+            for (var side : Direction.Plane.HORIZONTAL) queue.add(feet.relative(side));
+            var eye = new Vec3(feet.getX(), 1.62, feet.getZ());
+            for (var face : Direction.values()) {
+                if (parts.contains(target.relative(face))) continue;
+                var point = new Vec3(target.getX() + .49 * face.getStepX(),
+                        target.getY() + .5 + .49 * face.getStepY(), target.getZ() + .49 * face.getStepZ());
+                var ray = point.subtract(eye);
+                if (ray.length() > 4.5) continue;
+                var hit = aim(eye, ray.normalize(), 4.5, parts);
+                if (hit != null && hit.getBlockPos().equals(target)) return true;
+            }
+        }
+        return false;
+    }
+
     private final Sortie sortie;
 
     Deck(Sortie sortie) {
@@ -68,9 +95,9 @@ final class Deck {
 
     byte focus(ServerPlayer player) {
         var hit = target(player);
-        if (hit == null) return 0;
+        if (hit == null) return DeckFocus.NONE;
         var state = sortie.blocks.get(hit.getBlockPos());
-        return (byte) (state.is(Blocks.BARREL) || state.is(Blocks.CRAFTING_TABLE) ? 2 : 1);
+        return state.is(Blocks.BARREL) || state.is(Blocks.CRAFTING_TABLE) ? DeckFocus.OPENABLE : DeckFocus.SURFACE;
     }
 
     private boolean nearby(Player player, BlockPos pos) {

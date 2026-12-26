@@ -51,7 +51,7 @@ final class Recovery {
         var entry = dimension == Level.END ? GateRoute.END.exit : dimension == Level.NETHER
                 ? GateRoute.NETHER.exit : new Flight.Point(.5, Helipad.DECK.getY(), .5);
         var supply = nextSupply();
-        flight.recover(entry, supply);
+        flight.recover(entry, supply, sortie);
         for (var player : team) {
             sortie.rejoin(player);
             player.sendSystemMessage(Component.literal("§c全队失守，储备已清空。§r回到入口，补给方向 "
@@ -83,15 +83,15 @@ final class Recovery {
             if (player.level() == sortie.level && (fuel(player.getInventory()) || burns(player.containerMenu.getCarried())))
                 return player.getScoreboardName() + " 携有燃料。";
         }
-        if (sortie.cargo.values().stream().anyMatch(this::fuel)) return "请从机上公共箱取燃料。";
+        if (sortie.cargo.entrySet().stream().anyMatch(e -> fuel(e.getValue()) && sortie.deck.reachable(e.getKey()))) return "请从机上公共箱取燃料。";
         for (var part : sortie.blocks.keySet())
-            if (sortie.deck.emergencyPlank(part)) return "空手瞄准木平台末端用 /black cut。";
+            if (sortie.deck.emergencyPlank(part) && sortie.deck.reachable(part)) return "空手瞄准木平台末端用 /black cut。";
         if (team.stream().anyMatch(p -> p.level() == sortie.level && tools(p.getInventory()))
-                || sortie.cargo.values().stream().anyMatch(this::tools)) {
+                || sortie.cargo.entrySet().stream().anyMatch(e -> tools(e.getValue()) && sortie.deck.reachable(e.getKey()))) {
             for (var part : sortie.blocks.entrySet()) {
                 var state = part.getValue();
                 if (!state.hasBlockEntity() && burns(new ItemStack(state.getBlock()))
-                        && Deck.canDetach(sortie.blocks.keySet(), part.getKey()))
+                        && Deck.canDetach(sortie.blocks.keySet(), part.getKey()) && sortie.deck.reachable(part.getKey()))
                     return "用斧或镐拆取 " + state.getBlock().getName().getString() + "。";
             }
         }
@@ -100,17 +100,14 @@ final class Recovery {
 
     private BlockPos nextSupply() {
         var level = sortie.level;
-        if (level.dimension() == Level.END) return new BlockPos(0, 78, -90);
+        if (level.dimension() == Level.END) return EndStage.PAD;
         boolean nether = level.dimension() == Level.NETHER;
-        var stops = nether ? List.of(new BlockPos(0, 58, 145), new BlockPos(-3, 59, 300), new BlockPos(0, 58, 465))
-                : List.of(new YardQuake(false).center(), new YardQuake(true).center(), new BlockPos(-19, 154, 535));
+        var stops = Supplies.route(nether);
         for (var stop : stops) {
-            if (nether) sortie.gates.netherThrough(level, stop.getZ() + 12);
-            var chest = (nether ? stop.getZ() == 300 : stop.getZ() == 535)
-                    ? stop.offset(0, 1, 3) : stop.offset(-11, 1, 0);
-            if (level.getBlockEntity(chest) instanceof Container box && fuel(box)) return stop;
+            if (nether) sortie.gates.netherThrough(level, stop.farEdge());
+            if (level.getBlockEntity(stop.chest()) instanceof Container box && fuel(box)) return stop.ground();
         }
         // The yard still has mineable wood and ore even if all chests have been looted.
-        return stops.getFirst();
+        return stops.getFirst().ground();
     }
 }
