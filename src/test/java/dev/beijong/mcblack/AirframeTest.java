@@ -1,35 +1,41 @@
 package dev.beijong.mcblack;
 
-import java.util.ArrayDeque;
+import net.minecraft.core.BlockPos;
 import java.util.HashSet;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class AirframeTest {
-    record Cell(int x, int y, int z) {}
 
     @Test void prebuiltBlocksJoinTheControllerByFaces() {
         var parts = Airframe.parts();
         assertTrue(parts.contains(new Airframe.Part("lodestone", 0, -1, 0)));
+        assertTrue(parts.contains(new Airframe.Part("iron_block", 0, 3, 0)));
         assertTrue(parts.contains(new Airframe.Part("iron_block", 0, 4, 0)));
         assertTrue(parts.size() <= 240);
-        var unseen = new HashSet<Cell>();
+        var built = new HashSet<BlockPos>();
         for (var p : parts) {
-            assertTrue(unseen.add(new Cell(p.x(), p.y(), p.z())), "两个方块不能占同一格");
+            assertTrue(built.add(new BlockPos(p.x(), p.y(), p.z())), "两个方块不能占同一格");
             assertTrue(p.y() >= -1 && p.y() <= 4 && Math.abs(p.x()) <= 10 && Math.abs(p.z()) <= 12);
         }
-        var queue = new ArrayDeque<Cell>();
-        queue.add(new Cell(0, -1, 0));
-        while (!queue.isEmpty()) {
-            var c = queue.remove();
-            if (!unseen.remove(c)) continue;
-            for (int sign : new int[]{-1, 1}) {
-                queue.add(new Cell(c.x + sign, c.y, c.z));
-                queue.add(new Cell(c.x, c.y + sign, c.z));
-                queue.add(new Cell(c.x, c.y, c.z + sign));
-            }
+        assertEquals(built, Assembly.connected(built), "按现场装配后应保留全部预搭方块");
+        for (var seat : Flight.seats()) {
+            var feet = BlockPos.containing(seat.x(), seat.y(), seat.z());
+            assertTrue(built.contains(feet.below()), "座位下方无甲板 " + feet);
+            assertFalse(built.contains(feet) || built.contains(feet.above()), "座位被机身占据 " + feet);
         }
-        assertTrue(unseen.isEmpty(), "装配会遗漏 " + unseen);
+    }
+
+    @Test void threePlanksBesideTheDoorJoinButAnUnattachedPlankStaysBehind() {
+        var built = new HashSet<BlockPos>();
+        for (var p : Airframe.parts()) built.add(new BlockPos(p.x(), p.y(), p.z()));
+        for (int x = -3; x >= -5; x--) built.add(new BlockPos(x, -1, -1));
+        var loose = new BlockPos(-7, -1, -1);
+        built.add(loose);
+        var joined = Assembly.connected(built);
+        assertTrue(joined.contains(new BlockPos(-5, -1, -1)));
+        assertFalse(joined.contains(loose));
+        assertEquals(Airframe.parts().size() + 3, joined.size());
     }
 
     @Test void rotorStaysWithinGateClearance() {
