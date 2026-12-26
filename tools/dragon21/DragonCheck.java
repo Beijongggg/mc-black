@@ -58,9 +58,13 @@ public final class DragonCheck implements FabricClientGameTest {
                 command("start");
                 client.waitTicks(12);
                 approach();
-                equip();
-                flyby();
-                tower();
+                if ("ladder".equals(System.getenv("MCBLACK_DRAGON_PART"))) {
+                    ladderHud();
+                } else {
+                    equip();
+                    flyby();
+                    tower();
+                }
             } finally {
                 server.runOnServer(s -> {
                     crew.forEach(bot -> bot.disconnect(s));
@@ -106,6 +110,44 @@ public final class DragonCheck implements FabricClientGameTest {
     }
 
     private static final BlockPos STOCK = new BlockPos(-11, 79, -90);
+
+    private void hangingHud() {
+        log("hanging overlay " + hud);
+        check(hud.contains("6/7") && hud.contains("还差1人"), "hanging overlay " + hud);
+    }
+
+    private void ladderHud() {
+        server.runOnServer(s -> crew.getFirst().verticalInput(true, false));
+        client.waitTicks(70);
+        server.runOnServer(s -> {
+            crew.getFirst().verticalInput(false, false);
+            aircraft.flight.holdAt(new Flight.Point(.5, 87, -89.5));
+            walk(0, -1, 15);
+            crew.getFirst().command(s, "ladder");
+        });
+        client.waitTicks(14);
+        var input = client.getInput();
+        input.lookAt(0, 52);
+        for (String action : List.of("back", "leave")) {
+            input.holdKey(o -> o.keyShift);
+            input.holdKeyFor(o -> o.keyJump, 4);
+            input.releaseKey(o -> o.keyShift);
+            client.waitTicks(9);
+            check(server.computeOnServer(s -> aircraft.climbing(id)), "hanging");
+            capture("hanging-" + action);
+            hangingHud();
+            if (action.equals("back")) {
+                input.holdKeyFor(o -> o.keyJump, 14);
+                client.waitTicks(6);
+                log("on deck overlay " + hud);
+                check(hud.contains("7/7") && !hud.contains("还差"), "on deck overlay " + hud);
+            } else {
+                command("leave");
+                log("released overlay " + hud);
+                check(hud.isEmpty() && !server.computeOnServer(s -> aircraft.climbing(id)), "released overlay " + hud);
+            }
+        }
+    }
 
     private void equip() {
         command("leave");
@@ -251,6 +293,7 @@ public final class DragonCheck implements FabricClientGameTest {
         });
         input.lookAt(roof);
         capture("rope");
+        hangingHud();
         client.waitTicks(43);
         input.releaseKey(o -> o.keyShift);
         client.waitTicks(6);
@@ -260,6 +303,7 @@ public final class DragonCheck implements FabricClientGameTest {
             check(!aircraft.climbing(id) && aircraft.flight.aboard() == 6 && p.onGround()
                     && Math.abs(p.getY() - roof.getY() - 1) < .1, "landed on cage");
         });
+        check(hud.isEmpty(), "cleared after reaching roof " + hud);
         input.lookAt(roof);
         client.waitTicks(6);
         capture("bars");
