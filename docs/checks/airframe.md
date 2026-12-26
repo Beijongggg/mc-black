@@ -11,14 +11,19 @@
 
 ## 离线复验
 
-在项目根目录使用 JDK 25、FFmpeg（含 libx264）和 Noto Sans CJK SC 字体。预演工具独立于模组发行包，只读取本项目数据，不下载素材。
+在项目根目录使用 JDK 25、FFmpeg（含 libx264）和 Noto Sans CJK SC 字体。预演工具独立于模组发行包，通过 Gradle 离线复用本项目的游戏依赖，不下载素材。
 
 ```bash
 ./gradlew --offline test --tests '*AirframeTest' --tests '*InstrumentsTest'
 tools/airframe/preview.sh
 ```
 
-默认输出位于 `build/preview/airframe/`，可将输出目录作为脚本第一个参数。三个文件均可重新生成。
+默认输出位于 `build/preview/airframe/`，可将输出目录作为脚本第一个参数。三个文件均可重新生成。只重绘施工图时执行以下命令。
+
+```bash
+./gradlew --offline -I tools/preview.gradle preparePreview
+java -Djava.awt.headless=true -cp "$(cat build/preview-runtime.txt)" preview.Plan build/assembly.png
+```
 
 | 文件 | 复核内容 |
 | --- | --- |
