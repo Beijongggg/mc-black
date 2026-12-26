@@ -4,6 +4,8 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
+import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
@@ -37,10 +39,15 @@ record ScriptCrew(ServerPlayer player, EmbeddedChannel channel) {
         player.connection.handlePlayerInput(new ServerboundPlayerInputPacket(input));
     }
 
-    void acknowledge() {
+    // Embedded connections are absent from the server's network loop. Tick them so movement
+    // validation uses this tick's position, including after an in-flight change of seats.
+    void tickConnection() {
+        player.connection.tick();
         ClientboundPlayerPositionPacket latest = null;
         for (Object packet; (packet = channel.readOutbound()) != null;) {
             if (packet instanceof ClientboundPlayerPositionPacket position) latest = position;
+            if (packet instanceof ClientboundKeepAlivePacket ping)
+                player.connection.handleKeepAlive(new ServerboundKeepAlivePacket(ping.getId()));
         }
         if (latest != null) {
             player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(
