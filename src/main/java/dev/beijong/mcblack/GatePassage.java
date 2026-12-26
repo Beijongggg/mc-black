@@ -15,7 +15,8 @@ final class GatePassage {
     private GateShow show;
     private final EndGate ring = new EndGate();
     private int coast = 485;
-    private boolean staged;
+    private static final int END_LAST_ROW = -64;
+    private int nextEndRow = -130;
     private int clearedThrough = -19;
     private int nextApproach = -64;
 
@@ -41,14 +42,13 @@ final class GatePassage {
             approachRing(level, flight);
             var end = level.getServer().getLevel(Level.END);
             var gate = GateRoute.END;
+            if (end != null && gate.distance(flight.position()) <= 120) {
+                if (nextEndRow == -130) ticket(end, gate.exit);
+                stageEndThrough(end, nextEndRow);
+            }
             if (gate.enter(flight, previous, sortie.blocks.keySet(), ring.open() && end != null, advancing)) {
-                ticket(end, gate.exit);
-                if (!staged) {
-                    // The vanilla island and towers begin beyond this corridor.
-                    clear(end, new BlockPos(-18, 86, -130), new BlockPos(18, 116, -64));
-                    EndStage.build(end);
-                    staged = true;
-                }
+                ticket(end, gate.exit); // may have expired while waiting for the last climber
+                stageEndThrough(end, END_LAST_ROW);
                 if (sortie.transfer(end, previous)) close();
             }
             return;
@@ -85,6 +85,15 @@ final class GatePassage {
             netherThrough(nether, 96);
             if (sortie.transfer(nether, previous)) close();
         }
+    }
+
+    // One row per tick on approach. A late entrance only pays for the remaining rows.
+    // Advancing beyond the last row also prevents restocking after a retreat.
+    private void stageEndThrough(ServerLevel end, int row) {
+        if (nextEndRow > END_LAST_ROW) return;
+        clear(end, new BlockPos(-18, 86, nextEndRow), new BlockPos(18, 116, row));
+        nextEndRow = row + 1;
+        if (row == END_LAST_ROW) EndStage.build(end);
     }
 
     private void approachRing(ServerLevel level, Flight flight) {
