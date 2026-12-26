@@ -14,6 +14,22 @@ final class Supplies {
             new Stop(SupplySite.Kind.YARD, new YardQuake(true).center()),
             new Stop(SupplySite.Kind.ROOF, new BlockPos(-19, 154, 535)));
 
+    private static final List<Stop> NETHER = List.of(
+            new Stop(SupplySite.Kind.WIDE, new BlockPos(0, 58, 145)),
+            new Stop(SupplySite.Kind.NARROW, new BlockPos(-3, 59, 300)),
+            new Stop(SupplySite.Kind.WIDE, new BlockPos(0, 58, 465)));
+
+    /** Build exactly when the trailing edge of a site is first clear of rock. */
+    static void nether(ServerLevel level, int before, int through) {
+        for (var stop : NETHER) {
+            int farEdge = stop.ground.getZ() + 12;
+            if (farEdge <= before || farEdge > through) continue;
+            var pos = SupplySite.build(level, stop.kind, stop.ground);
+            stock(level, pos);
+            ((ChestBlockEntity) level.getBlockEntity(pos)).setItem(8, new ItemStack(Items.ENDER_PEARL, 2));
+        }
+    }
+
     /** Only on the first start, so a revisit cannot restore looted cargo or mined blocks. */
     static void build(ServerLevel level) {
         for (var stop : ROUTE) stock(level, SupplySite.build(level, stop.kind, stop.ground));
@@ -33,16 +49,29 @@ final class Supplies {
     }
 
     static String markers(Flight flight) {
+        return markers(flight, ROUTE);
+    }
+
+    static String netherMarkers(Flight flight) {
+        return markers(flight, NETHER);
+    }
+
+    private static String markers(Flight flight, List<Stop> stops) {
         var position = flight.position();
         var display = new StringBuilder();
         int count = 0;
-        for (var stop : ROUTE) {
+        for (var stop : stops) {
             double x = stop.ground.getX() + .5, z = stop.ground.getZ() + .5;
             if (position.z() > z + 25) continue;
             long distance = Math.round(Math.hypot(position.x() - x, position.z() - z));
             double angle = flight.bearing(x, z);
             char arrow = "↑↗→↘↓↙←↖".charAt(Math.floorMod(Math.round(angle / 45), 8));
-            display.append(" §6").append(arrow).append(stop.kind == SupplySite.Kind.YARD ? "货场" : "残楼")
+            display.append(" §6").append(arrow).append(switch (stop.kind) {
+                case YARD -> "货场";
+                case ROOF -> "残楼";
+                case WIDE -> "宽台";
+                case NARROW -> "窄台";
+            })
                     .append(distance).append('m');
             if (++count == 2) break;
         }
