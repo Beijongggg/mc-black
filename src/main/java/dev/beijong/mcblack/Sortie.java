@@ -136,7 +136,8 @@ public final class Sortie implements Flight.Airspace {
     boolean transfer(ServerLevel destination, Flight.Point previous) {
         var passengers = flight.crew().keySet().stream().map(this::player).toList();
         if (passengers.size() != 7 || passengers.stream().anyMatch(p -> p == null || !p.isAlive()
-                || p.isSpectator() || !flight.walking(p.getUUID()) && p.getVehicle() != seats.get(p.getUUID()))) {
+                || p.isSpectator() || !flight.walking(p.getUUID())
+                && (!p.isPassenger() || p.getVehicle() != seats.get(p.getUUID())))) {
             flight.holdAt(previous);
             return false;
         }
