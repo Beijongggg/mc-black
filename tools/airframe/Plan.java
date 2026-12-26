@@ -1,6 +1,7 @@
 package preview;
 
 import dev.beijong.mcblack.Airframe;
+import dev.beijong.mcblack.Flight;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -56,11 +57,16 @@ public final class Plan {
         }
         label(g, "装配前看三处", 1500, 792, 26, PAPER);
         String[] hints = {"中央磁石与两枚铁块上下对齐。", "铁块四侧都接上桨叶。", "座位脚下有地板，头顶留两格。", "",
-                "正驾    X  +1     Z  +2", "副驾    X  −2     Z  +2", "梯口    X  −2     Z    0", "",
+                seat("正驾", Flight.PILOT_SEAT), seat("副驾", Flight.COPILOT_SEAT), "梯口    X  −2     Z    0", "",
                 "装配时空手右键中央磁石。", "可在停机坪逐格拆改。"};
         for (int i = 0; i < hints.length; i++) label(g, hints[i], 1500, 852 + 45 * i, 21, CYAN);
         g.dispose();
         ImageIO.write(image, "png", new File(args[0]));
+    }
+
+    private static String seat(String name, Flight.Point point) {
+        return String.format(java.util.Locale.ROOT, "%s    X  %+.0f     Z  %+.0f", name, point.x(), point.z())
+                .replace('-', '−');
     }
 
     private static void label(Graphics2D g, String text, int x, int y, int size, Color color) {
