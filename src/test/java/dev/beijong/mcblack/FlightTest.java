@@ -129,4 +129,12 @@ class FlightTest {
         assertTrue(flight.airborne());
         assertTrue(flight.position().y() >= 161);
     }
+
+    @Test void boardingRequiresAReachableCabinAndATakeoffDoesNotRecallStragglers() {
+        assertTrue(flight.canBoard(new Flight.Point(-4, 159, 0.5)));
+        assertFalse(flight.canBoard(new Flight.Point(-14, 159, 0.5)));
+        flight.board(pilot, PILOT);
+        tick(62, start);
+        assertFalse(flight.canBoard(new Flight.Point(-4, 159, 0.5)));
+    }
 }

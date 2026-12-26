@@ -1,0 +1,223 @@
+package dev.beijong.mcblack;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+/** One server session, one airframe. All input, seating, world changes and HUD updates run on the server thread. */
+public final class Sortie implements Flight.Airspace {
+    ServerLevel level;
+    final Flight flight = new Flight();
+    final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
+    private final Assembly assembly = new Assembly();
+    private final Set<UUID> welcomed = new HashSet<>();
+    private final Map<BlockPos, FlightPiece> projections = new HashMap<>();
+    private final Map<UUID, FlightPiece> seats = new HashMap<>();
+    private double rotorAngle;
+    private int ticks;
+
+    Sortie(ServerLevel level) {
+        this.level = level;
+        Helipad.build(level, assembly.placed);
+    }
+
+    void welcome(ServerPlayer player) {
+        if (welcomed.size() < 7 && !player.isSpectator() && welcomed.add(player.getUUID())) {
+            Helipad.welcome(level.getServer().overworld(), player, welcomed.size() - 1);
+        }
+    }
+
+    public Flight flight() { return flight; }
+
+    void placed(ServerPlayer player, BlockPos pos) {
+        if (blocks.isEmpty() && player.level() == level) assembly.placed(pos);
+    }
+
+    boolean isController(ServerPlayer player, BlockPos pos) {
+        return blocks.isEmpty() && player.level() == level && pos.equals(assembly.controller());
+    }
+
+    private boolean nearby(ServerPlayer player) {
+        return player.level() == level && player.isAlive() && !player.isSpectator()
+                && flight.canBoard(new Flight.Point(player.getX(), player.getY(), player.getZ()));
+    }
+
+    String assemble(ServerPlayer player) {
+        if (!blocks.isEmpty()) return "已装配。/black pilot、copilot 或 board 登机。";
+        if (!nearby(player)) return "请到机身旁装配。";
+        String result = assembly.assemble(level, blocks);
+        if (!blocks.isEmpty()) render();
+        return result;
+    }
+
+    String disassemble(ServerPlayer player) {
+        if (blocks.isEmpty()) return "机体已在地面。";
+        if (!flight.landed() || !nearby(player)) return "请先落稳，在机旁拆解。";
+        if (flight.aboard() > 0) return "请全员 /black leave 离机后拆解。";
+        if (!assembly.restore(level, flight, blocks)) return "还原区域有障碍，请换一片空地。";
+        clearProjections();
+        return "机体已还原，可继续拆改。";
+    }
+
+    String board(ServerPlayer player, Flight.Role role) {
+        if (blocks.isEmpty()) return "请先用 /black assemble 装配直升机。";
+        UUID id = player.getUUID();
+        if (!flight.crew().containsKey(id) && !nearby(player)) return "请在地面走到直升机旁登机。";
+        if (!flight.board(id, role)) return "席位已有人，请先协调换岗。";
+        if (!seat(player)) {
+            remove(id);
+            return "未能登机，请在机旁重试。";
+        }
+        return switch (role) {
+            case PILOT -> "空格启动或上升，Shift 中止或下降。WASD 平移，转头转向，松开悬停。/black board 交班。";
+            case COPILOT -> "已在副驾，独立转头观察。/black board 换岗，/black leave 下机。";
+            case CABIN -> "已入舱。/black pilot 接手，/black leave 从侧门下机。";
+        };
+    }
+
+    private boolean seat(ServerPlayer player) {
+        UUID id = player.getUUID();
+        FlightPiece anchor = seats.get(id);
+        Flight.Point feet = flight.passenger(id);
+        if (anchor == null || anchor.isRemoved()) {
+            player.teleportTo(level, feet.x(), feet.y(), feet.z(), Set.of(), (float) flight.yaw(), 0, true);
+            anchor = new FlightPiece(level);
+            anchor.carry(player, feet);
+            if (!level.addFreshEntity(anchor)) return false;
+            seats.put(id, anchor);
+        }
+        if (player.getVehicle() != anchor && !player.startRiding(anchor, true, false)) return false;
+        anchor.carry(player, feet);
+        return true;
+    }
+
+    void remove(UUID id) {
+        flight.remove(id);
+        FlightPiece seat = seats.remove(id);
+        if (seat != null) {
+            seat.ejectPassengers();
+            seat.discard();
+        }
+    }
+
+    String leave(ServerPlayer player) {
+        if (!flight.crew().containsKey(player.getUUID())) return "你已在机外。";
+        remove(player.getUUID());
+        var exit = flight.world(-3.5, 0, 0);
+        player.teleportTo(exit.x(), exit.y(), exit.z());
+        return "已从右舱门离机。";
+    }
+
+    ServerPlayer player(UUID id) {
+        return id != null && level.getPlayerByUUID(id) instanceof ServerPlayer p ? p : null;
+    }
+
+    String status() {
+        if (blocks.isEmpty()) return "待装配。空手右键磁石或 /black assemble。";
+        String phase = flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
+        return Instruments.hud(flight.fuelPercent(), flight.aboard(), flight.bearing(0.5, 700.5), phase);
+    }
+
+    void tick() {
+        if (blocks.isEmpty()) return;
+        for (UUID id : List.copyOf(flight.crew().keySet())) {
+            var player = player(id);
+            if (player == null || !player.isAlive() || player.isSpectator()) remove(id);
+        }
+        var pilot = player(flight.pilot());
+        Input input = pilot == null ? Input.EMPTY : pilot.getLastClientInput();
+        var controls = new Flight.Controls(axis(input.forward(), input.backward()), axis(input.left(), input.right()),
+                input.jump(), input.shift(), pilot == null ? flight.yaw() : pilot.getYRot());
+        flight.tick(flight.pilot(), controls, this);
+        render();
+        for (UUID id : List.copyOf(flight.crew().keySet())) {
+            ServerPlayer passenger = player(id);
+            if (passenger == null || !seat(passenger)) remove(id);
+        }
+        if (ticks++ % 5 == 0 || flight.signal()) {
+            var text = Component.literal(status());
+            for (UUID id : flight.crew().keySet()) player(id).sendOverlayMessage(text);
+        }
+        sound();
+    }
+
+    private static int axis(boolean positive, boolean negative) {
+        return (positive ? 1 : 0) - (negative ? 1 : 0);
+    }
+
+    private void sound() {
+        var p = flight.position();
+        if (flight.signal()) {
+            level.playSound(null, p.x(), p.y(), p.z(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 2, 1.4f);
+            for (var player : level.players()) {
+                if (player.distanceToSqr(p.x(), p.y(), p.z()) <= 48 * 48)
+                    player.sendSystemMessage(Component.literal("起飞信号！三秒后离地，驾驶员按 Shift 中止。"));
+            }
+        }
+        float speed = (float) flight.rotor();
+        if (ticks % Math.max(3, Math.round(13 - 10 * speed)) == 0) {
+            level.playSound(null, p.x(), p.y() + 4, p.z(), SoundEvents.PHANTOM_FLAP, SoundSource.PLAYERS,
+                    0.15f + 0.55f * speed, 0.65f + speed);
+        }
+    }
+
+    private void render() {
+        rotorAngle = (rotorAngle + flight.rotor() * 18) % 360;
+        for (var part : blocks.entrySet()) {
+            BlockPos offset = part.getKey();
+            FlightPiece piece = projections.get(offset);
+            boolean spawn = piece == null || piece.isRemoved();
+            if (spawn) {
+                piece = new FlightPiece(level);
+                piece.block(part.getValue());
+            }
+            piece.show(flight.position(), offset, flight.yaw() + (offset.getY() == 4 ? rotorAngle : 0));
+            if (spawn && level.addFreshEntity(piece)) projections.put(offset, piece);
+        }
+    }
+
+    void clearProjections() {
+        projections.values().forEach(FlightPiece::discard);
+        projections.clear();
+    }
+
+    void close() {
+        List.copyOf(seats.keySet()).forEach(this::remove);
+        clearProjections();
+    }
+
+    @Override
+    public boolean clear(Flight.Point p) {
+        if (p.y() < level.getMinY() + 1 || p.y() + 5 > level.getMaxY()) return false;
+        var body = new AABB(p.x() - 3, p.y() - 1, p.z() - 3, p.x() + 3, p.y() + 4, p.z() + 3);
+        var rotor = new AABB(p.x() - 7.5, p.y() + 4, p.z() - 7.5, p.x() + 7.5, p.y() + 5, p.z() + 7.5);
+        return level.getWorldBorder().isWithinBounds(rotor)
+            && !level.getBlockCollisions(null, body).iterator().hasNext()
+            && !level.getBlockCollisions(null, rotor).iterator().hasNext();
+    }
+
+    @Override
+    public boolean supported(Flight.Point p) {
+        for (int x : new int[]{-2, 2}) for (int z : new int[]{-2, 2}) {
+            var corner = flight.world(x, 0, z);
+            BlockPos below = BlockPos.containing(corner.x(), p.y() - 2, corner.z());
+            if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) return false;
+        }
+        return true;
+    }
+}

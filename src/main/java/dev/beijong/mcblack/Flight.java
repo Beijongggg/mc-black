@@ -15,6 +15,20 @@ public final class Flight {
         new Point(1, 0, 0), new Point(-1, 0, 0), new Point(0, 0, -1),
         new Point(1, 0, -2), new Point(-1, 0, -2), new Point(0, 0, 1), new Point(0, 0, -2)
     );
+    private static final Point LEFT = new Point(1, 0, 2), RIGHT = new Point(-2, 0, 2);
+
+    static List<Point> seats() {
+        var seats = new java.util.ArrayList<>(CABIN);
+        seats.add(LEFT);
+        seats.add(RIGHT);
+        return seats;
+    }
+
+    void align(double x, double z, double degrees) {
+        position = new Point(x, position.y, z);
+        yaw = degrees;
+    }
+
     private final Map<UUID, Point> crew = new LinkedHashMap<>();
     private Point position = new Point(0.5, 160, 0.5);
     private UUID pilot, copilot;
@@ -34,11 +48,11 @@ public final class Flight {
         crew.put(id, switch (role) {
             case PILOT -> {
                 pilot = id;
-                yield new Point(1, 0, 2);
+                yield LEFT;
             }
             case COPILOT -> {
                 copilot = id;
-                yield new Point(-2, 0, 2);
+                yield RIGHT;
             }
             case CABIN -> CABIN.stream().filter(p -> !crew.containsValue(p)).findFirst().orElseThrow();
         });
@@ -59,6 +73,17 @@ public final class Flight {
     public Point world(double x, double y, double z) {
         double sin = Math.sin(Math.toRadians(yaw)), cos = Math.cos(Math.toRadians(yaw));
         return new Point(position.x + x * cos - z * sin, position.y + y, position.z + x * sin + z * cos);
+    }
+
+    public Point local(double x, double y, double z) {
+        double sin = Math.sin(Math.toRadians(yaw)), cos = Math.cos(Math.toRadians(yaw));
+        double dx = x - position.x, dz = z - position.z;
+        return new Point(dx * cos + dz * sin, y - position.y, dz * cos - dx * sin);
+    }
+
+    public boolean canBoard(Point p) {
+        Point delta = local(p.x, p.y, p.z);
+        return !airborne() && Math.abs(delta.y) <= 2 && Math.hypot(delta.x, delta.z) <= 6;
     }
 
     public double yaw() { return yaw; }
