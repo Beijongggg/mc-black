@@ -42,6 +42,26 @@ class BalanceTest {
         assertTrue(Math.abs(flight.world(-2, 0, 0).y() - flight.world(2, 0, 0).y()) < lean / 2);
     }
 
+    @Test void tiltedExtensionCannotSinkThroughAPlatformAndStillLandsLevel() {
+        for (int x = 3; x <= 6; x++) parts.add(new BlockPos(x, -1, 1));
+        settle();
+        double y = flight.position().y();
+        var field = new net.minecraft.world.phys.AABB(-25, y - 3.5, -25, 25, y - 1.30, 25);
+        var landing = new Flight.Airspace() {
+            public boolean clear(Flight.Point p) {
+                return !new Clearance(p, flight.rotation(), parts).hits(field);
+            }
+            public boolean supported(Flight.Point p) { return true; }
+        };
+        assertFalse(landing.clear(flight.position()));
+        var pilot = UUID.randomUUID();
+        flight.board(pilot, Flight.Role.PILOT);
+        for (int i = 0; i < 20; i++)
+            flight.tick(pilot, new Flight.Controls(0, 0, false, true, 45), landing);
+        assertTrue(flight.landed());
+        assertEquals(flight.position().y(), flight.world(6, 0, 1).y(), .001);
+    }
+
     @Test void actualExtensionLowersItsSideAndRemovingItLevelsTheCabin() {
         settle();
         double y = flight.position().y();

@@ -15,7 +15,7 @@ import org.joml.Vector3f;
 /** Transient projections and invisible passenger anchors, never the source of assembled blocks. */
 public class FlightPiece extends Display.BlockDisplay {
     private final DisplayAccess display = (DisplayAccess) this;
-    private float lastAngle = Float.NaN;
+    private Quaternionf lastRotation;
 
     FlightPiece(ServerLevel level) {
         super(EntityTypes.BLOCK_DISPLAY, level);
@@ -30,12 +30,10 @@ public class FlightPiece extends Display.BlockDisplay {
         ((BlockDisplayAccess) this).mcblack$block(state);
     }
 
-    void show(Flight.Point origin, BlockPos offset, double angle) {
+    void show(Flight.Point origin, BlockPos offset, Quaternionf rotation) {
         setPos(origin.x(), origin.y(), origin.z());
-        float radians = (float) Math.toRadians(-angle);
-        if (radians == lastAngle) return;
-        lastAngle = radians;
-        var rotation = new Quaternionf().rotationY(radians);
+        if (rotation.equals(lastRotation)) return;
+        lastRotation = rotation;
         var corner = new Vector3f(offset.getX() - 0.5f, offset.getY(), offset.getZ() - 0.5f);
         display.mcblack$transform(new Transformation(rotation.transform(corner), rotation, null, null));
         display.mcblack$delay(0);

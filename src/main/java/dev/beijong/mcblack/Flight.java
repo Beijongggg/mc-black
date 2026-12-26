@@ -223,6 +223,18 @@ public final class Flight {
         Point vertical = new Point(position.x, altitude, position.z);
         if (sky.clear(vertical)) position = vertical;
         else if (altitude < position.y) {
+            // Level the skids before touching down if the low side meets terrain first.
+            double oldRoll = roll, oldPitch = pitch;
+            roll = pitch = 0;
+            if (!sky.clear(position)) {
+                roll = oldRoll;
+                pitch = oldPitch;
+                return;
+            }
+            if (sky.clear(vertical)) {
+                position = vertical;
+                return;
+            }
             Point ground = new Point(position.x, Math.floor(position.y), position.z);
             if (sky.clear(ground) && sky.supported(ground)) {
                 position = ground;

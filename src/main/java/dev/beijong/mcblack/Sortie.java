@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.joml.Quaternionf;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -159,6 +160,7 @@ public final class Sortie implements Flight.Airspace {
         var controls = new Flight.Controls(axis(input.forward(), input.backward()), axis(input.left(), input.right()),
                 input.jump(), input.shift(), pilot == null ? flight.yaw() : pilot.getYRot());
         flight.tick(flight.pilot(), controls, this);
+        flight.balance(blocks.keySet(), this);
         render();
         for (UUID id : List.copyOf(flight.crew().keySet())) {
             ServerPlayer passenger = player(id);
@@ -208,6 +210,8 @@ public final class Sortie implements Flight.Airspace {
 
     private void render() {
         rotorAngle = (rotorAngle + flight.rotor() * 18) % 360;
+        var body = new Quaternionf(flight.rotation());
+        var rotor = new Quaternionf(body).rotateY((float) Math.toRadians(-rotorAngle));
         for (var part : blocks.entrySet()) {
             BlockPos offset = part.getKey();
             FlightPiece piece = projections.get(offset);
@@ -216,7 +220,7 @@ public final class Sortie implements Flight.Airspace {
                 piece = new FlightPiece(level);
                 piece.block(part.getValue());
             }
-            piece.show(flight.position(), offset, flight.yaw() + (offset.getY() == 4 ? rotorAngle : 0));
+            piece.show(flight.position(), offset, offset.getY() == 4 ? rotor : body);
             if (spawn && level.addFreshEntity(piece)) projections.put(offset, piece);
         }
     }
@@ -240,7 +244,7 @@ public final class Sortie implements Flight.Airspace {
 
     @Override
     public boolean clear(Flight.Point p) {
-        var hull = new Clearance(p, flight.yaw(), blocks.keySet());
+        var hull = new Clearance(p, flight.rotation(), blocks.keySet());
         if (hull.bounds.minY < level.getMinY() || hull.bounds.maxY > level.getMaxY() + 1
                 || !level.getWorldBorder().isWithinBounds(hull.bounds)) return false;
         for (var shape : level.getBlockCollisions(null, hull.bounds)) {
