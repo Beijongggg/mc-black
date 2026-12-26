@@ -1,47 +1,68 @@
 package dev.beijong.mcblack;
 
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class AirframeTest {
-    @Test void rotorStaysWithinGateClearance() {
-        assertTrue(Airframe.parts().size() <= 60, "展示实体数量超出单机预算");
-        assertTrue(occupied(0, 2, -9.3), "尾梁不可辨");
-        for (int side : new int[]{-1, 1}) {
-            assertTrue(occupied(side * 7.6, 4.3, 0) && occupied(0, 4.3, side * 7.6), "看不清四片桨尖");
+    record Cell(int x, int y, int z) {}
+
+    @Test void prebuiltBlocksJoinTheControllerByFaces() {
+        var parts = Airframe.parts();
+        assertTrue(parts.contains(new Airframe.Part("lodestone", 0, -1, 0)));
+        assertTrue(parts.contains(new Airframe.Part("iron_block", 0, 4, 0)));
+        assertTrue(parts.size() <= 240);
+        var unseen = new HashSet<Cell>();
+        for (var p : parts) {
+            assertTrue(unseen.add(new Cell(p.x(), p.y(), p.z())), "两个方块不能占同一格");
+            assertTrue(p.y() >= -1 && p.y() <= 4 && Math.abs(p.x()) <= 10 && Math.abs(p.z()) <= 12);
         }
-        for (var part : Airframe.parts()) {
-            if (part.rotor()) {
-                assertTrue(part.y() - part.sy() / 2 > 4, "旋翼切入机身");
-                assertTrue(Math.hypot(Math.abs(part.x()) + part.sx() / 2,
-                    Math.abs(part.z()) + part.sz() / 2) <= 7.9, "旋翼扫出预留半径");
+        var queue = new ArrayDeque<Cell>();
+        queue.add(new Cell(0, -1, 0));
+        while (!queue.isEmpty()) {
+            var c = queue.remove();
+            if (!unseen.remove(c)) continue;
+            for (int sign : new int[]{-1, 1}) {
+                queue.add(new Cell(c.x + sign, c.y, c.z));
+                queue.add(new Cell(c.x, c.y + sign, c.z));
+                queue.add(new Cell(c.x, c.y, c.z + sign));
             }
         }
+        assertTrue(unseen.isEmpty(), "装配会遗漏 " + unseen);
+    }
+
+    @Test void rotorStaysWithinGateClearance() {
+        assertTrue(occupied(0, 1.5, -9.3), "尾梁不可辨");
+        for (int side : new int[]{-1, 1}) {
+            for (int r = 1; r <= 7; r++)
+                assertTrue(occupied(side * r, 4.3, 0) && occupied(0, 4.3, side * r), "桨叶缺格");
+        }
+        for (var p : Airframe.parts())
+            if (p.y() == 4)
+                assertTrue(Math.hypot(Math.abs(p.x()) + .5, Math.abs(p.z()) + .5) <= 7.9,
+                        "旋翼扫出预留半径");
     }
 
     @Test void doorsAndCabinViewsRemainOpen() {
-        // 机舱两侧都能走到舱门，副驾朝右下和正驾朝前能看到落点。
-        for (double x = -3; x <= 3; x += 0.25)
-            for (double z = -1.25; z <= 1.25; z += 0.25) {
-                assertTrue(!occupied(x, 0.1, z) && !occupied(x, 1.8, z), "舱门被挡");
-                if (Math.abs(x) < 2.5) assertTrue(occupied(x, -0.05, z), "脚下无甲板");
-            }
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -3; z <= 3; z++) assertTrue(occupied(x, -.05, z), "脚下无甲板");
+            for (int z = -1; z <= 1; z++)
+                assertTrue(!occupied(x, .1, z) && !occupied(x, 1.8, z), "舱门被挡");
+        }
         for (double d = 0; d < 10; d += 0.05) {
-            assertTrue(!occupied(1, 1.62 - 0.35 * d, 2 + d), "驾驶席前下方");
-            assertTrue(!occupied(-1 - d, 1.62 - 0.7 * d, 2), "副驾侧下方");
+            assertFalse(occupied(1, 1.62 - 0.35 * d, 2 + d), "驾驶席前下方");
+            assertFalse(occupied(-2 - d, 1.62 - 2 * d, 2), "副驾侧下方");
         }
     }
 
     @Test void crewAtDoorEdgeCanSeeLadderFoot() {
-        for (double t = 0; t < 1; t += 0.002) {
-            assertTrue(!occupied(-2.5 - .1 * t, 1.62 - 9.62 * t, 0), "舱门边沿遮住梯脚");
-        }
+        for (double t = 0; t < 1; t += 0.002)
+            assertFalse(occupied(-2.5 - .1 * t, 1.62 - 9.62 * t, 0), "舱门边沿遮住梯脚");
     }
 
     private static boolean occupied(double x, double y, double z) {
         return Airframe.parts().stream().anyMatch(p ->
-            Math.abs(p.x() - x) < p.sx() / 2 && Math.abs(p.y() - y) < p.sy() / 2
-            && Math.abs(p.z() - z) < p.sz() / 2);
+            Math.abs(p.x() - x) < .5 && y >= p.y() && y < p.y() + 1 && Math.abs(p.z() - z) < .5);
     }
-
 }
