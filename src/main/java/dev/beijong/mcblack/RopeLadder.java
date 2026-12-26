@@ -12,6 +12,7 @@ final class RopeLadder {
     private final Flight.Deck deck;
     private final Map<UUID, Double> climbers = new HashMap<>();
     private int edge;
+    private double length;
     private Point head, foot;
     private double vx, vz, lagX, lagZ, speedX, speedZ;
 
@@ -22,13 +23,24 @@ final class RopeLadder {
 
     boolean deployed() { return head != null; }
     Point head() { return head; }
-    Point foot() { return foot; }
+    Point foot() { return at(length); }
+    double length() { return length; }
+    void stopAt(double hit) { length = Math.clamp(hit, 0, LENGTH); }
 
     void lower() {
         if (!deployed()) tickLine();
     }
 
     boolean holding(UUID id) { return climbers.containsKey(id); }
+
+    boolean descend(UUID id) {
+        if (!deployed() || !flight.walking(id) || length < .5) return false;
+        Point feet = flight.crew().get(id);
+        if (Math.abs(feet.x() - edge) > 1.1 || Math.abs(feet.z()) > 1.2) return false;
+        flight.remove(id);
+        climbers.put(id, Math.min(.7, length));
+        return true;
+    }
 
     boolean haul() {
         if (!climbers.isEmpty()) return false;
@@ -44,8 +56,8 @@ final class RopeLadder {
     }
 
     boolean grab(UUID id, Point feet) {
-        if (!deployed() || holding(id) || flight.crew().containsKey(id)) return false;
-        double along = Math.clamp(LENGTH * (head.y() - feet.y()) / (head.y() - foot.y()), 0, LENGTH);
+        if (!deployed() || length < .5 || holding(id) || flight.crew().containsKey(id)) return false;
+        double along = Math.clamp(LENGTH * (head.y() - feet.y()) / (head.y() - foot.y()), 0, length);
         Point near = at(along);
         if (Math.abs(near.y() - feet.y()) > 1.35 || Math.hypot(near.x() - feet.x(), near.z() - feet.z()) > 1.05)
             return false;
@@ -54,12 +66,13 @@ final class RopeLadder {
     }
 
     Point climb(UUID id, int direction) {
-        double along = Math.clamp(climbers.get(id) - direction * .21, 0, LENGTH);
+        double along = Math.clamp(climbers.get(id) - direction * .21, 0, length);
         if (along == 0 && direction > 0 && flight.stepAboard(id, edge, deck)) {
             climbers.remove(id);
             return flight.passenger(id);
         }
-        climbers.put(id, along);
+        if (along == length && direction < 0) climbers.remove(id);
+        else climbers.put(id, along);
         return at(along);
     }
 
@@ -68,6 +81,7 @@ final class RopeLadder {
     }
 
     private void tickLine() {
+        length = LENGTH;
         edge = -1;
         while (edge > -10 && deck.occupied(edge - 1, -1, 0)) edge--;
         Point anchor = flight.world(edge - .99, 0, 0);

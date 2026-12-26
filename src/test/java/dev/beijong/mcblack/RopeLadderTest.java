@@ -73,6 +73,31 @@ class RopeLadderTest {
         assertTrue(flight.crew().get(id).x() < -1.5);
     }
 
+    @Test void descendFromTheDoorToANarrowLedgeFifteenBlocksBelowAndClimbBack() {
+        var a = UUID.randomUUID();
+        flight.board(a, Flight.Role.CABIN);
+        assertFalse(ladder.descend(a));
+        for (int i = 0; i < 15; i++) flight.walk(a, 0, -1, 0, false, deck);
+        assertTrue(ladder.descend(a));
+        assertEquals(1, flight.aboard());
+        double ledge = flight.position().y() - 15;
+        Flight.Point last = null;
+        for (int i = 0; i < 100 && ladder.holding(a); i++) {
+            fly(1, 0);
+            double drop = ladder.head().y() - ladder.foot().y();
+            assertTrue(ladder.foot().y() <= ledge);
+            ladder.stopAt(16 * (ladder.head().y() - ledge) / drop);
+            last = ladder.climb(a, -1);
+        }
+        assertFalse(ladder.holding(a));
+        assertNotNull(last);
+        assertEquals(ledge, last.y(), .001);
+        assertFalse(ladder.grab(a, new Flight.Point(last.x(), ledge - 3, last.z())));
+        assertTrue(ladder.grab(a, last));
+        finishClimbing(a);
+        assertEquals(2, flight.aboard());
+    }
+
     @Test void movingLadderLagsThenOvershootsAndReturnsAfterBraking() {
         fly(60, 0);
         double resting = trail();
