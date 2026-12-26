@@ -17,7 +17,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 
 /** One server session, one airframe. All input, seating, world changes and HUD updates run on the server thread. */
 public final class Sortie implements Flight.Airspace {
@@ -203,12 +202,13 @@ public final class Sortie implements Flight.Airspace {
 
     @Override
     public boolean clear(Flight.Point p) {
-        if (p.y() < level.getMinY() + 1 || p.y() + 5 > level.getMaxY()) return false;
-        var body = new AABB(p.x() - 3, p.y() - 1, p.z() - 3, p.x() + 3, p.y() + 4, p.z() + 3);
-        var rotor = new AABB(p.x() - 7.5, p.y() + 4, p.z() - 7.5, p.x() + 7.5, p.y() + 5, p.z() + 7.5);
-        return level.getWorldBorder().isWithinBounds(rotor)
-            && !level.getBlockCollisions(null, body).iterator().hasNext()
-            && !level.getBlockCollisions(null, rotor).iterator().hasNext();
+        var hull = new Clearance(p, flight.yaw(), blocks.keySet());
+        if (hull.bounds.minY < level.getMinY() || hull.bounds.maxY > level.getMaxY() + 1
+                || !level.getWorldBorder().isWithinBounds(hull.bounds)) return false;
+        for (var shape : level.getBlockCollisions(null, hull.bounds)) {
+            for (var box : shape.toAabbs()) if (hull.hits(box)) return false;
+        }
+        return true;
     }
 
     @Override
