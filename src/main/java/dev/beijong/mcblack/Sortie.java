@@ -219,6 +219,12 @@ public final class Sortie implements Flight.Airspace {
         }
     }
 
+    void detach(BlockPos part) {
+        blocks.remove(part);
+        var piece = projections.remove(part);
+        if (piece != null) piece.discard();
+    }
+
     void clearProjections() {
         projections.values().forEach(FlightPiece::discard);
         projections.clear();

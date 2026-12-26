@@ -1,8 +1,19 @@
 package dev.beijong.mcblack;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Prediction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -93,5 +104,76 @@ final class Deck {
             return "已打开机上工作台。";
         }
         return "请对准木桶或工作台。";
+    }
+
+    static boolean canExtend(Set<BlockPos> parts, BlockPos pos) {
+        if (Math.abs(pos.getX()) > 10 || Math.abs(pos.getZ()) > 12 || pos.getY() < -1
+                || pos.getY() > 3 || parts.contains(pos) || parts.size() >= 240) return false;
+        for (var seat : Flight.seats()) {
+            if (pos.getX() == seat.x() && pos.getZ() == seat.z() && pos.getY() >= 0 && pos.getY() <= 1)
+                return false;
+        }
+        for (Direction dir : Direction.values()) if (parts.contains(pos.relative(dir))) return true;
+        return false;
+    }
+
+    static boolean canDetach(Set<BlockPos> parts, BlockPos pos) {
+        if (pos.equals(Assembly.CONTROL) || pos.equals(Assembly.HUB.below()) || pos.getY() >= 4) return false;
+        for (var seat : Flight.seats()) {
+            if (pos.getY() == -1 && pos.getX() == seat.x() && pos.getZ() == seat.z()) return false;
+        }
+        var remainder = new HashSet<>(parts);
+        return remainder.remove(pos) && Assembly.connected(remainder).size() == remainder.size();
+    }
+
+    String place(ServerPlayer player) {
+        var hit = target(player);
+        if (hit == null) return "请对准机载方块的外侧。";
+        var stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof BlockItem block)) return "请主手拿一格完整方块。";
+        var pos = hit.getBlockPos().relative(hit.getDirection());
+        var state = block.getBlock().defaultBlockState();
+        if (!canExtend(sortie.blocks.keySet(), pos)) return "请避开座位和旋翼，保持机体在装配范围内。";
+        if (state.hasBlockEntity() || !state.getFluidState().isEmpty()
+                || !state.isCollisionShapeFullBlock(sortie.level, player.blockPosition()))
+            return "空中可加搭木板等完整方块。";
+        for (var feet : sortie.flight.crew().values()) {
+            if (Math.abs(feet.x() - pos.getX()) < .8 && Math.abs(feet.z() - pos.getZ()) < .8
+                    && feet.y() < pos.getY() + 1 && feet.y() + 1.8 > pos.getY()) return "这格有人。";
+        }
+        sortie.blocks.put(pos, state);
+        if (!sortie.clear(sortie.flight.position())) {
+            sortie.blocks.remove(pos);
+            return "这格碰到了地形。";
+        }
+        stack.consume(1, player);
+        sound(player, state, false);
+        return "已搭上 " + state.getBlock().getName().getString() + "。";
+    }
+
+    String cut(ServerPlayer player) {
+        var hit = target(player);
+        if (hit == null) return "请对准要拆的机载方块。";
+        var pos = hit.getBlockPos();
+        var state = sortie.blocks.get(pos);
+        var stack = player.getMainHandItem();
+        if (!(stack.is(ItemTags.AXES) || stack.is(ItemTags.PICKAXES))) return "请用斧或镐拆除。";
+        if (state.hasBlockEntity() || !canDetach(sortie.blocks.keySet(), pos)) return "请从平台末端拆，保留机舱、座位和木桶。";
+        if (state.getDestroySpeed(sortie.level, player.blockPosition()) < 0 || state.getBlock().asItem() == Items.AIR)
+            return "无法拆下这格。";
+        sortie.detach(pos);
+        if (!player.isCreative()) {
+            stack.hurtAndBreak(1, player, InteractionHand.MAIN_HAND);
+            player.getInventory().placeItemBackInInventory(new ItemStack(state.getBlock()), Prediction.SERVER_ONLY);
+        }
+        sound(player, state, true);
+        return "已拆下 " + state.getBlock().getName().getString() + "。";
+    }
+
+    private void sound(ServerPlayer player, BlockState state, boolean cut) {
+        var sounds = state.getSounds(sortie.level);
+        (cut ? sounds.breakSound() : sounds.placeSound()).ifPresent(sound ->
+            sortie.level.playSound(null, player.blockPosition(), sound.value(), SoundSource.BLOCKS, .8f, 1f));
+        player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
     }
 }
