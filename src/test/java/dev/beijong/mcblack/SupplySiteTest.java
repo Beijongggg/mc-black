@@ -57,4 +57,31 @@ class SupplySiteTest {
             assertTrue(scene.containsValue("orange_concrete"));
         }
     }
+
+    @Test void streetTearsDownThenHousesAndTreesRiseWithoutReplacingLootedBlocks() {
+        SupplySite.build(this::place, YARD);
+        assertNotNull(at(11,0,0));
+        for (int step = 1; step <= 8; step++) quake(false, step);
+        for (int y = -11; y <= 0; y++) assertNull(at(11,y,0));
+        assertNotNull(at(11,-14,0));
+        assertEquals("chest", at(-11,1,0));
+        assertEquals("oak_log", at(-8,1,9));
+        assertEquals("bricks", at(-14,1,12));
+        place(-8,1,9,"air");
+        for (int step = 1; step <= 8; step++) {
+            quake(true, step);
+            assertEquals("bricks", at(-14,1 + step,12));
+            assertEquals("oak_log", at(-8,2 + step,9));
+            assertNull(at(-8,1 + step,9));
+            assertNotNull(at(-8,step,9));
+        }
+        assertEquals("chest", at(-11,1,0));
+    }
+
+    private void quake(boolean rising, int step) {
+        SupplySite.quake(this::place, (x,y,z) -> {
+            String old = at(x,y,z);
+            place(x,y+1,z, old == null ? "air" : old);
+        }, rising, step);
+    }
 }

@@ -50,6 +50,7 @@ public final class SupplySite {
     public static void build(Terrain t, Kind kind) {
         if (open(kind)) {
             apron(t, kind == Kind.YARD);
+            if (kind == Kind.YARD) street(t);
             mast(t, -13, 0);
             t.put(-11, 1, 0, "chest");
         } else {
@@ -108,6 +109,80 @@ public final class SupplySite {
             if (x <= -3 && x >= -11 && b == 1) face = x%4 == 0 ? "sea_lantern" : "orange_concrete";
             if (!yard && (a+b == 22 || a == width || b == 12)) face = "gilded_blackstone";
             t.put(x, 0, z, face);
+        }
+    }
+
+    private static void street(Terrain t) {
+        for (int z = -12; z <= 16; z++) {
+            for (int x = 8; x <= 15; x++) {
+                t.put(x, -4, z, "granite");
+                t.put(x, -9, z, "deepslate");
+                String top = x == 8 || x == 15 ? "polished_andesite" :
+                        x == 11 && Math.floorMod(z, 5) < 3 ? "white_concrete" : "black_concrete";
+                t.put(x, 0, z, top);
+            }
+            t.put(11 + bend(z), 0, z, "cracked_deepslate_tiles");
+            if (z%8 == 0) {
+                t.column(15, 1, 4, z, "polished_deepslate");
+                t.put(14, 4, z, "sea_lantern");
+            }
+        }
+        for (int x = -15; x <= -6; x++) for (int z = 7; z <= 15; z++)
+            t.put(x, 0, z, "moss_block");
+        for (int x = -14; x <= -10; x++) for (int z = 12; z <= 14; z++) {
+            if (x == -14 || x == -10 || z == 12 || z == 14) {
+                t.column(x, 1, 3, z, "bricks");
+                if (x == -12) t.column(x, 1, 2, z, "air");
+                if (x == -10 && z == 13) t.put(x, 2, z, "sea_lantern");
+            }
+        }
+        for (int x = -15; x <= -9; x++) for (int z = 11; z <= 15; z++)
+            t.put(x, 6 - Math.abs(13-z), z, "warped_planks");
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            int distance = Math.abs(dx) + Math.abs(dz);
+            if (distance <= 3) t.column(-8+dx, 4, 7-distance, 9+dz, "oak_leaves");
+        }
+        t.column(-8, 1, 5, 9, "oak_log");
+    }
+
+    private static int bend(int z) {
+        return (int) Math.round(Math.sin(z * .68));
+    }
+
+    @FunctionalInterface
+    public interface Lift {
+        void copyOneHigher(int x, int y, int z);
+    }
+
+    /** Call steps 1..8 in order after the warning. Read the live site so mining stays permanent. */
+    public static void quake(ServerLevel level, BlockPos center, boolean rising, int step) {
+        quake(terrain(level, center), (x, y, z) -> {
+            BlockPos from = center.offset(x,y,z);
+            var state = level.getBlockState(from);
+            var above = level.getBlockState(from.above());
+            if (above != state && !state.hasBlockEntity() && !above.hasBlockEntity())
+                level.setBlock(from.above(), state, FLAGS);
+        }, rising, step);
+    }
+
+    public static void quake(Terrain t, Lift lift, boolean rising, int step) {
+        if (step < 1 || step > 8) throw new IllegalArgumentException("quake step must be 1..8");
+        if (rising) {
+            for (int x = -15; x <= -6; x++) for (int z = 7; z <= 15; z++) {
+                for (int y = step + 6; y >= step - 2; y--) lift.copyOneHigher(x, y, z);
+                t.put(x, step - 2, z, step%3 == 0 ? "granite" : "stone");
+            }
+        } else {
+            int start = -12 + (step - 1) * 4;
+            for (int z = start; z <= Math.min(16, start + 3); z++) {
+                int width = z%3 == 0 ? 3 : 2;
+                for (int dx = -width; dx <= width; dx++) {
+                    int x = 11 + bend(z) + dx;
+                    int floor = -13 + Math.abs(dx);
+                    t.column(x, floor + 1, 0, z, "air");
+                    t.put(x, floor, z, dx == 0 ? "magma_block" : "deepslate");
+                }
+            }
         }
     }
 }
