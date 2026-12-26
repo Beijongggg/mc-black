@@ -78,6 +78,15 @@ class SupplySiteTest {
         assertEquals("chest", at(-11,1,0));
     }
 
+    @Test void coalAndWoodAreReachableBesideTheLandingAreaEvenWithoutChestLoot() {
+        SupplySite.build(this::place, YARD);
+        assertEquals("oak_log", at(-8, 1, 9));
+        assertEquals("coal_ore", at(-11, 0, -4));
+        assertEquals("coal_ore", at(-11, -1, -4));
+        assertNotNull(at(-11, -2, -4));
+        assertNull(at(-11, 1, -4));
+    }
+
     private void quake(boolean rising, int step) {
         SupplySite.quake(this::place, (x,y,z) -> {
             String old = at(x,y,z);

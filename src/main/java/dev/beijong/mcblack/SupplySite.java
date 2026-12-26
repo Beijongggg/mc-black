@@ -113,6 +113,11 @@ public final class SupplySite {
     }
 
     private static void street(Terrain t) {
+        // A shallow seam away from the skids, the footpath and both faults.
+        for (int x = -13; x <= -10; x++) {
+            t.column(x, -1, 0, -4, "coal_ore");
+            t.put(x, 0, -5, x % 2 == 0 ? "iron_ore" : "stone");
+        }
         // The rear approach climbs a ridge clear of the tail. Zombies must walk over it.
         for (int z = -31; z < -12; z++) for (int x = -6; x <= 6; x++) {
             int height = Math.max(0, 4 - Math.abs(z + 21) / 2);
