@@ -19,7 +19,7 @@ final class Horde {
         if (deployed >= LIMIT || tide.tick() % 10 != 0) return List.of();
         int lane = (int) (tide.tick() / 10 % 5);
         var result = new ArrayList<BlockPos>(4);
-        for (var feet : List.of(yard.offset(lane * 2 - 4, 1, -28), yard.offset(-15 + lane, 1, 16),
+        for (var feet : List.of(yard.offset(lane * 2 - 4, 1, -30), yard.offset(-15 + lane, 1, 16),
                 yard.offset(6, 1, 11 + lane), yard.offset(-15, 1, -6 - lane))) {
             if (tide.height(feet.getX() + .5, feet.getZ() + .5) > feet.getY() + .5)
                 result.add(feet);
@@ -69,7 +69,7 @@ final class Horde {
     private boolean spawn(ServerLevel level, BlockPos feet, List<ServerPlayer> players) {
         var prey = nearest(players, feet);
         if (prey == null || prey.distanceToSqr(feet.getX() + .5, feet.getY(), feet.getZ() + .5) < 36
-                || !level.hasChunkAt(feet) || !level.isEmptyBlock(feet) || !level.isEmptyBlock(feet.above())
+                || !level.isPositionEntityTicking(feet) || !level.isEmptyBlock(feet) || !level.isEmptyBlock(feet.above())
                 || !level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)) return false;
         var mob = new Zombie(level);
         mob.snapTo(feet.getX() + .5, feet.getY(), feet.getZ() + .5, 0, 0);
