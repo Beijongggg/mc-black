@@ -131,6 +131,14 @@ public final class Sortie implements Flight.Airspace {
         return id != null && level.getPlayerByUUID(id) instanceof ServerPlayer p ? p : null;
     }
 
+    private void updateHud() {
+        var text = Component.literal(status());
+        for (UUID id : flight.crew().keySet()) {
+            var passenger = player(id);
+            if (passenger != null) passenger.sendOverlayMessage(text);
+        }
+    }
+
     String status() {
         if (blocks.isEmpty()) return "待装配。空手右键磁石或 /black assemble。";
         String phase = flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
@@ -155,14 +163,6 @@ public final class Sortie implements Flight.Airspace {
         }
         if (ticks++ % 5 == 0 || flight.signal()) updateHud();
         sound();
-    }
-
-    private void updateHud() {
-        var text = Component.literal(status());
-        for (UUID id : flight.crew().keySet()) {
-            var passenger = player(id);
-            if (passenger != null) passenger.sendOverlayMessage(text);
-        }
     }
 
     private static int axis(boolean positive, boolean negative) {
