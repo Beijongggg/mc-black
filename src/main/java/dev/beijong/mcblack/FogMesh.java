@@ -1,0 +1,165 @@
+package dev.beijong.mcblack;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** World-space translucent geometry for both the client and the offline two-camera rehearsal. */
+public final class FogMesh {
+    public record Vertex(double x, double y, double z, int argb) {
+        public int alpha() { return argb >>> 24; }
+    }
+
+    public record Quad(Vertex a, Vertex b, Vertex c, Vertex d) {}
+
+    private final FogField field;
+    private final BlackTide.Scene scene;
+    private final List<Quad> quads = new ArrayList<>();
+
+    private FogMesh(FogField field, BlackTide.Scene scene) {
+        this.field = field;
+        this.scene = scene;
+    }
+
+    public static List<Quad> capture(FogField field, BlackTide.Scene scene, double x, double y, double z) {
+        var mesh = new FogMesh(field, scene);
+        mesh.surface(Math.floor(x), Math.floor(z));
+        mesh.haze(x, y, z);
+        if (field.beam() != null) mesh.lamp(field.beam());
+        return List.copyOf(mesh.quads);
+    }
+
+    private static double clamp(double v) { return Math.clamp(v, 0, 1); }
+
+    static int tint(int rgb, double opacity) {
+        return ((int)(255 * clamp(opacity)) << 24) | rgb;
+    }
+
+    private void face(Vertex a, Vertex b, Vertex c, Vertex d) {
+        if ((a.argb() | b.argb() | c.argb() | d.argb()) >>> 24 != 0) quads.add(new Quad(a,b,c,d));
+    }
+
+    // Sample individual blocks around the rescue. Gradually widen the same grid toward the horizon.
+    private static int span(int n) {
+        int wide = Math.max(0, Math.abs(n) - 20);
+        return n + Integer.signum(n) * wide * wide / 6;
+    }
+
+    private void surface(double cx, double cz) {
+        final int radius = 39;
+        var previous = new Vertex[2 * radius + 1];
+        var tide = field.tide();
+        double time = tide.tick() * .05;
+        for (int j = -radius; j <= radius; j++) {
+            double z = cz + span(j);
+            if (z > tide.frontZ() + 256) break;
+            var row = new Vertex[previous.length];
+            for (int i = 0; i < row.length; i++) {
+                double x = cx + span(i - radius);
+                double y = tide.height(x, z);
+                double ripple = Math.sin(.85 * x - .56 * z + 1.32 * time + y * .4);
+                double edge = clamp(1 - Math.abs(z - tide.frontZ()) * .14);
+                double ridge = clamp(.41 + .21 * (y - tide.crestY()) + .32 * ripple + .36 * edge);
+                int rgb = 0x050912 + (int)(ridge * ridge * 39) * 0x010101 + (int)(ridge * 13) * 0x0102;
+                double density = (.84 - .11 * ripple) * (1 - field.opening(scene, x, y, z));
+                double fade = clamp((98 - Math.max(Math.abs(x-cx), Math.abs(z-cz))) / 24);
+                row[i] = new Vertex(x, y, z, tint(rgb, density * fade));
+                if (i > 0 && j > -radius) face(previous[i-1], row[i-1], row[i], previous[i]);
+            }
+            previous = row;
+        }
+    }
+
+    // Eye-height haze for a camera beneath the surface. Each band has its own drifting gaps.
+    private void haze(double cx, double cy, double cz) {
+        var tide = field.tide();
+        if (cy > tide.crestY() + 5 || cz > tide.frontZ() + 96) return;
+        double time = tide.tick() * .05;
+        for (double radius : new double[]{2.5, 5, 9, 15, 24, 40}) {
+            var previous = new Vertex[7];
+            for (int i = 0; i <= 56; i++) {
+                double angle = i * Math.PI * 2 / 56;
+                double x = cx + Math.sin(angle) * radius;
+                double z = cz + Math.cos(angle) * radius;
+                double ceiling = tide.height(x, z);
+                var column = new Vertex[previous.length];
+                for (int j = 0; j < column.length; j++) {
+                    double dy = j - 3;
+                    double y = cy + dy * Math.abs(dy) * (1 + radius * .07);
+                    double mist = Math.sin(.47*x + .93*y - .6*z + 1.8*time + Math.sin(x + time));
+                    double density = clamp((ceiling - y) / 1.6) * (.46 + .19 * mist) * clamp(radius / 9);
+                    if (density > 0) density *= 1 - field.opening(scene, x, y, z);
+                    column[j] = new Vertex(x, y, z, tint(0x060c16, density));
+                    if (i > 0 && j > 0) face(previous[j-1], previous[j], column[j], column[j-1]);
+                }
+                previous = column;
+            }
+        }
+    }
+
+    // Project rings of rays onto the *first* collision surface. A ray missing the world
+    // may carry the shaft but never leaves a luminous disk suspended above the street.
+    private void lamp(BlackTide.Beam lamp) {
+        double dx = lamp.dx(), dy = lamp.dy(), dz = lamp.dz();
+        double horizontal = Math.hypot(dx, dz);
+        double ux = horizontal > 1e-6 ? dz / horizontal : 1;
+        double uz = horizontal > 1e-6 ? -dx / horizontal : 0;
+        double range = BlackTide.Beam.RANGE;
+        double projection = range;
+        var center = scene.trace(lamp, lamp.x()+dx*range, lamp.y()+dy*range, lamp.z()+dz*range);
+        if (center != null) projection = Math.max(2, (center.x()-lamp.x())*dx
+                + (center.y()-lamp.y())*dy + (center.z()-lamp.z())*dz);
+        double spread = BlackTide.Beam.radius(projection) / projection;
+        double[] rings = {0, .21, .42, .6, .75, .84, .9, .95, .98, 1.02};
+        var previous = new Vertex[rings.length];
+        Vertex end = null;
+        for (int i = 0; i <= 40; i++) {
+            double angle = i * Math.PI / 20;
+            double a = Math.cos(angle) * spread, b = Math.sin(angle) * spread;
+            double rx = ux*a + dy*uz*b, ry = (dz*ux-dx*uz)*b, rz = uz*a - dy*ux*b;
+            var row = new Vertex[rings.length];
+            for (int j = 0; j < rings.length; j++) {
+                double r = rings[j];
+                double x = lamp.x() + (dx + rx*r)*range;
+                double y = lamp.y() + (dy + ry*r)*range;
+                double z = lamp.z() + (dz + rz*r)*range;
+                var hit = scene.trace(lamp, x, y, z);
+                if (hit != null) {
+                    x = hit.x(); y = hit.y(); z = hit.z();
+                    double radial = lamp.radial(x, y, z);
+                    double rim = clamp(1 - Math.abs(radial - .94)*20);
+                    double glow = .44 - .26*radial + .49*rim;
+                    row[j] = pull(lamp, x, y, z, tint(rim > 0 ? 0xffebae : 0xffcf77,
+                            clamp((1 - radial)*25) * glow));
+                    if (i > 0 && j > 0) patch(previous[j-1], previous[j], row[j], row[j-1]);
+                }
+                if (j == rings.length - 1) {
+                    var stop = pull(lamp, x, y, z, tint(0xffe7a6, .042));
+                    if (end != null) {
+                        var source = new Vertex(lamp.x(), lamp.y(), lamp.z(), tint(0xffedb3, .105));
+                        face(source, end, stop, source);
+                    }
+                    end = stop;
+                }
+            }
+            previous = row;
+        }
+    }
+
+    private static Vertex pull(BlackTide.Beam lamp, double x, double y, double z, int color) {
+        // Bias toward the bulb so a projected face sits clear of the block itself.
+        return new Vertex(x + (lamp.x()-x)*.0015, y + (lamp.y()-y)*.0015, z + (lamp.z()-z)*.0015, color);
+    }
+
+    private void patch(Vertex a, Vertex b, Vertex c, Vertex d) {
+        if (a == null || b == null || c == null || d == null) return;
+        // Never span a gap between the roof, road or the far side of a wall.
+        if (coplanar(a.x(), b.x(), c.x(), d.x()) || coplanar(a.y(), b.y(), c.y(), d.y())
+                || coplanar(a.z(), b.z(), c.z(), d.z())) {
+            face(a,b,c,d);
+        }
+    }
+
+    private static boolean coplanar(double a, double b, double c, double d) {
+        return Math.abs(a-b) + Math.abs(a-c) + Math.abs(a-d) < .001;
+    }
+}
