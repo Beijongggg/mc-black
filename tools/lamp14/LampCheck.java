@@ -149,7 +149,7 @@ public final class LampCheck implements FabricClientGameTest {
         });
         // Advancing the fog clock alone doesn't tick pathfinding. Let pursuers run
         // under normal AI while the copilot holds the light over the ladder.
-        client.waitTicks(32);
+        client.waitTicks(40);
         int inbound = scan("ladder");
         server.runOnServer(s -> check(sortie().status().contains("急撤 Crew6"), "corner named before sweep"));
         look(-13.5, 126, 197.5);

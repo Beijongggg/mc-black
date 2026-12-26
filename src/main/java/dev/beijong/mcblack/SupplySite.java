@@ -118,6 +118,16 @@ public final class SupplySite {
     }
 
     private static void street(Terrain t) {
+        // Continue past the shop. The western approach and its pursuers have
+        // real footing beyond the corner, even when the building is lifted.
+        for (int x = -35; x < -16; x++) for (int z = 0; z <= 16; z++) {
+            t.column(x,-2,-1,z,"stone");
+            t.column(x,1,3,z,"air");
+            String road = z < 2 || z > 13 ? "moss_block" : "gray_concrete";
+            if (z == 2 || z == 13) road = "polished_andesite";
+            if (z == 7 && x % 5 < -1) road = "white_concrete";
+            t.put(x,0,z,road);
+        }
         // A shallow seam away from the skids, the footpath and both faults.
         for (int x = -13; x <= -10; x++) {
             t.column(x, -1, 0, -4, "coal_ore");

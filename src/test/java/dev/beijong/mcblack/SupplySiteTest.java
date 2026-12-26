@@ -87,6 +87,15 @@ class SupplySiteTest {
         assertNull(at(-11, 1, -4));
     }
 
+    @Test void theSideStreetContinuesPastTheCornerWithRoomForAnIncomingColumn() {
+        SupplySite.build(this::place, YARD);
+        for (int x = -28; x <= -14; x++) for (int z = 4; z <= 9; z++) {
+            assertNotNull(at(x,0,z), "street ends at " + x + " " + z);
+            assertNull(at(x,1,z));
+            assertNull(at(x,2,z));
+        }
+    }
+
     private void quake(boolean rising, int step) {
         SupplySite.quake(this::place, (x,y,z) -> {
             String old = at(x,y,z);
