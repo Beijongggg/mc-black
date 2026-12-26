@@ -45,13 +45,13 @@ public final class Plan {
             }
         }
         String[] blocks = {"lodestone", "iron_block", "red_concrete", "white_concrete", "gray_concrete",
-                "black_concrete", "yellow_concrete", "sea_lantern", "barrel", "crafting_table"};
-        String[] names = {"磁石", "铁块", "红色混凝土", "白色混凝土", "灰色混凝土", "黑色混凝土", "黄色混凝土", "海晶灯", "木桶", "工作台"};
+                "black_concrete", "yellow_concrete", "sea_lantern", "barrel", "crafting_table", "redstone_lamp"};
+        String[] names = {"磁石", "铁块", "红色混凝土", "白色混凝土", "灰色混凝土", "黑色混凝土", "黄色混凝土", "海晶灯", "木桶", "工作台", "红石灯"};
         label(g, "初始用料   /   " + Airframe.parts().size() + " 格", 1500, 196, 26, PAPER);
         for (int i = 0; i < blocks.length; i++) {
             String block = blocks[i];
             long count = Airframe.parts().stream().filter(p -> p.block().equals(block)).count();
-            int y = 258 + 51 * i;
+            int y = 258 + 45 * i;
             g.setColor(new Color(Preview.material(block)));
             g.fillRect(1500, y - 25, 28, 28);
             label(g, names[i], 1550, y, 23, PAPER);

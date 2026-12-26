@@ -40,6 +40,12 @@ public final class Flight {
 
     public boolean lampOn() { return lampOn; }
 
+    public BlackTide.Beam beam(double dx, double dy, double dz) {
+        if (!lampOn) return null;
+        var lens = world(-2.51, 1.5, 3);
+        return new BlackTide.Beam(lens.x, lens.y, lens.z, dx, dy, dz);
+    }
+
     public boolean lamp(UUID id, boolean on) {
         if (copilot == null || !copilot.equals(id) || on && heat == 0) return false;
         lampOn = on;

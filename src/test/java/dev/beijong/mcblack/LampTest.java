@@ -54,4 +54,23 @@ class LampTest {
         for (int i=0; i<20; i++) flight.tick(pilot, hover, field);
         return before - flight.fuelHeat();
     }
+
+    @Test void swivelFollowsTheCopilotsWorldAimAndTheLampStaysOnItsRealRightHandMount() {
+        assertTrue(Airframe.parts().contains(new Airframe.Part("redstone_lamp", -2, 1, 3)));
+        flight.board(copilot, Flight.Role.COPILOT);
+        assertNull(flight.beam(0, -1, 0));
+        flight.lamp(copilot, true);
+        var beam = flight.beam(0, -14, -2);
+        assertTrue(beam.contains(-2.5, 146, .5), "梯脚");
+        assertFalse(beam.contains(-12.5, 146, 11.5), "街角");
+        var corner = flight.beam(-10, -14, 9);
+        assertTrue(corner.contains(-12.5, 146, 11.5));
+        assertFalse(corner.contains(-2.5, 146, .5));
+        assertEquals(0, flight.yaw());
+        flight.align(10, 15, 90);
+        var afterTurn = flight.beam(-1, 0, 0);
+        assertEquals(12.5, afterTurn.z(), .05);
+        assertEquals(7, afterTurn.x(), .05);
+        assertTrue(afterTurn.contains(-5, 161, 12));
+    }
 }

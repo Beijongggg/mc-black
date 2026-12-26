@@ -48,6 +48,7 @@ public final class Preview {
             case "black_concrete" -> 0x171922;
             case "yellow_concrete" -> 0xffb624;
             case "sea_lantern" -> 0xd8fff8;
+            case "redstone_lamp" -> 0x955834;
             case "iron_block" -> 0xabb8c4;
             case "barrel" -> 0x916135;
             case "crafting_table" -> 0xd58b48;
@@ -204,7 +205,7 @@ public final class Preview {
 
     private void beam(double t) {
         V target = target(t);
-        V lamp = world(-2.6, -.15, 2.05);
+        V lamp = world(-2.51, 1.5, 3);
         for (int j = 0; j < 32; j++) {
             double a = j * PI / 16, b = (j + 1) * PI / 16;
             V left = target.add(new V(cos(a) * 2.25, 0, sin(a) * 2.25));
