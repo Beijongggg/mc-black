@@ -27,15 +27,16 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 /** One server session, one airframe. All input, seating, world changes and HUD updates run on the server thread. */
 public final class Sortie implements Flight.Airspace {
     ServerLevel level;
-    final Flight flight = new Flight();
+    final Flight flight;
     final Deck deck = new Deck(this);
     final Pursuit pursuit = new Pursuit();
     final GatePassage gates = new GatePassage();
     final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
-    final RopeLadder ladder = new RopeLadder(flight, (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
+    final RopeLadder ladder;
     private final Recovery recovery = new Recovery(this);
-    final Rescue rescue = new Rescue(this);
+    final Rescue rescue;
     private final Assembly assembly = new Assembly();
+    private final Helipad.Start start;
     final Map<BlockPos, SimpleContainer> cargo = assembly.cargo;
     private final Set<UUID> welcomed = new HashSet<>();
     private final Map<BlockPos, FlightPiece> projections = new HashMap<>();
@@ -44,15 +45,19 @@ public final class Sortie implements Flight.Airspace {
     private double rotorAngle;
     private int ticks;
 
-    Sortie(ServerLevel level) {
+    Sortie(ServerLevel level, Helipad.Start start) {
         this.level = level;
-        Helipad.build(level, assembly.placed);
+        this.start = start;
+        flight = new Flight(start.parts());
+        ladder = new RopeLadder(flight, (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
+        rescue = new Rescue(this);
+        Helipad.build(level, assembly.placed, start);
         Supplies.build(level);
     }
 
     void welcome(ServerPlayer player) {
         if (welcomed.size() < 7 && !player.isSpectator() && welcomed.add(player.getUUID())) {
-            Helipad.welcome(level.getServer().overworld(), player, welcomed.size() - 1);
+            Helipad.welcome(level.getServer().overworld(), player, welcomed.size() - 1, start);
         }
     }
 
@@ -101,7 +106,10 @@ public final class Sortie implements Flight.Airspace {
         if (!blocks.isEmpty()) return "已装配。/black pilot、copilot 或 board 登机。";
         if (!nearby(player)) return "请到机身旁装配。";
         String result = assembly.assemble(level, blocks);
-        if (!blocks.isEmpty()) render();
+        if (!blocks.isEmpty()) {
+            flight.trimFirstAssembly(blocks.keySet());
+            render();
+        }
         return result;
     }
 

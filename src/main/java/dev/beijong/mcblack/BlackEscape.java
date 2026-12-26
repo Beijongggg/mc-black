@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.world.item.Items;
@@ -34,21 +35,8 @@ public final class BlackEscape implements ModInitializer {
             var root = literal("black");
             root.then(literal("start")
                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
-                .executes(ctx -> {
-                    var source = ctx.getSource();
-                    if (current != null) {
-                        source.sendFailure(Component.literal("本局已有一架飞机。"));
-                        return 0;
-                    }
-                    var level = source.getServer().overworld();
-                    if (!Helipad.clear(level)) {
-                        source.sendFailure(Component.literal("停机坪空域已有方块，请在新的空旷世界开局。"));
-                        return 0;
-                    }
-                    current = new Sortie(level);
-                    source.getServer().getPlayerList().getPlayers().forEach(current::welcome);
-                    return 1;
-                }));
+                .executes(ctx -> start(ctx.getSource(), Helipad.Start.STANDARD))
+                .then(literal("empty").executes(ctx -> start(ctx.getSource(), Helipad.Start.EMPTY))));
             register(root, "assemble", Sortie::assemble);
             register(root, "disassemble", Sortie::disassemble);
             register(root, "pilot", (s, p) -> s.board(p, Flight.Role.PILOT));
@@ -109,8 +97,23 @@ public final class BlackEscape implements ModInitializer {
         if (current != null) current.placed(player, pos);
     }
 
+    private static int start(CommandSourceStack source, Helipad.Start mode) {
+        if (current != null) {
+            source.sendFailure(Component.literal("本局已开，无法重复开局。"));
+            return 0;
+        }
+        var level = source.getServer().overworld();
+        if (!Helipad.clear(level)) {
+            source.sendFailure(Component.literal("停机坪空域已有方块，请在新的空旷世界开局。"));
+            return 0;
+        }
+        current = new Sortie(level, mode);
+        source.getServer().getPlayerList().getPlayers().forEach(current::welcome);
+        return 1;
+    }
+
     private static void register(
-        com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> root,
+        com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> root,
         String name, BiFunction<Sortie, ServerPlayer, String> command
     ) {
         root.then(literal(name).executes(ctx -> {

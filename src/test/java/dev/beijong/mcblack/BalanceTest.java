@@ -37,6 +37,30 @@ class BalanceTest {
         return distance;
     }
 
+    @Test void firstCustomAssemblyTrimsOnlyTheTailAndKeepsThatReferenceAfterRebuilding() {
+        var start = Helipad.Start.EMPTY.parts();
+        assertTrue(start.isEmpty());
+        var custom = new Flight(start);
+        var body = new HashSet<BlockPos>();
+        custom.trimFirstAssembly(body); // A failed attempt cannot consume the initial trim.
+        for (int z = -9; z <= 0; z++) body.add(new BlockPos(0, -1, z));
+        body.add(new BlockPos(1, -1, 0));
+        custom.trimFirstAssembly(body);
+        var pilot = UUID.randomUUID();
+        custom.board(pilot, Flight.Role.PILOT);
+        for (int i = 0; i < 124; i++)
+            custom.tick(pilot, new Flight.Controls(0, 0, true, false, 0), sky);
+        custom.remove(pilot);
+        for (int i = 0; i < 20; i++) custom.balance(body, sky);
+        double y = custom.position().y();
+        assertEquals(y, custom.world(0, 0, -5).y(), .001, "long tail trimmed");
+        assertTrue(custom.world(2, 0, 0).y() < y, "lateral load still matters");
+        body.add(new BlockPos(0, -1, -10));
+        custom.trimFirstAssembly(body);
+        for (int i = 0; i < 20; i++) custom.balance(body, sky);
+        assertTrue(custom.world(0, 0, -5).y() < y - .1, "new tail weight must lower the rear");
+    }
+
     @Test void fiveAtOneDoorLeanTheCabinAndTwoCrossingToTheOtherSideRestoreTrim() {
         var ids = new UUID[5];
         Flight.Deck deck = (x,y,z) -> parts.contains(new BlockPos(x,y,z));

@@ -192,17 +192,32 @@ public final class Flight {
         return world(p.x, p.y, p.z);
     }
 
-    // The starter has a long tail. Trim its factory moment once, then weigh the live assembly.
-    private static final int TRIM_X = Airframe.parts().stream().mapToInt(Airframe.Part::x).sum();
-    private static final int TRIM_Z = Airframe.parts().stream().mapToInt(Airframe.Part::z).sum();
+    private final int trimX;
+    private int trimZ;
+    private boolean needsTailTrim;
     private double roll, pitch;
+
+    public Flight() { this(Airframe.parts()); }
+
+    Flight(List<Airframe.Part> starter) {
+        trimX = starter.stream().mapToInt(Airframe.Part::x).sum();
+        trimZ = starter.stream().mapToInt(Airframe.Part::z).sum();
+        needsTailTrim = starter.isEmpty();
+    }
+
+    // On an empty pad the first airframe sets the tail trim. Keep side loads and later edits live.
+    void trimFirstAssembly(Set<BlockPos> blocks) {
+        if (!needsTailTrim || blocks.isEmpty()) return;
+        trimZ = blocks.stream().mapToInt(BlockPos::getZ).sum();
+        needsTailTrim = false;
+    }
 
     public void balance(Set<BlockPos> blocks, Airspace sky) {
         if (!airborne()) {
             roll = pitch = 0;
             return;
         }
-        double x = -TRIM_X, z = -TRIM_Z;
+        double x = -trimX, z = -trimZ;
         for (var part : blocks) {
             x += part.getX();
             z += part.getZ();
