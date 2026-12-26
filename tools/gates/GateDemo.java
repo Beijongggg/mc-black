@@ -32,7 +32,7 @@ public final class GateDemo implements ModInitializer {
             if (show != null) {
                 elapsed++;
                 // The pilot may be far away when a player lights the third socket.
-                show.tick(elapsed < 80 ? 84 : !ring || elapsed < 118 ? 46 : 128, Math.min(3, elapsed / 40));
+                show.tick(elapsed < 80 ? 84 : !ring || elapsed < 118 ? 46 : 180, Math.min(3, elapsed / 40));
             }
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> stop());

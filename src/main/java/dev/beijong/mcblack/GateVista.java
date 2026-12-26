@@ -69,19 +69,25 @@ public final class GateVista {
 
     // A distant uneven horizon, with the brightest band at the shore. The flanks reach past both cliffs.
     private void horizon(double night) {
-        int fire = alpha(0xe42c10, .94 * (1 - night));
-        int dusk = alpha(0x0b0824, .99 * night);
-        wash(0, -95, 65, 580, 240, 0xff300e21, 0xff120f24);
-        wash(0, -72, 56, 490, 100, 0xfffc3806, fire);
-        wash(0, 28, 56, 490, 110, fire, 0x002d0610);
-        wash(0, -90, 51, 490, 210, dusk, alpha(0x01041c, night));
+        // Fade into the native sky at the edge of the valley, including for an oblique approach.
+        int fire = alpha(0xd72a0a, .97 * (1 - night));
+        int twilight = alpha(0x23091b, .91 * (1 - night));
+        int dusk = alpha(0x03031b, .98 * night);
+        wash(0, -140, 65, 1600, 162, twilight, twilight);
+        wash(0, 22, 65, 1600, 98, twilight, 0x0010091c);
+        wash(0, -105, 56, 1600, 104, alpha(0xfa4009, 1-night), fire);
+        int high = alpha(0xa31d08, .647 * (1-night));
+        wash(0, -1, 56, 1600, 20, fire, high);
+        wash(0, 19, 56, 1600, 40, high, 0x003a0204);
+        wash(0, -110, 51, 1600, 150, alpha(0x240c3e, .98*night), dusk);
+        wash(0, 40, 51, 1600, 120, dusk, 0x0003031b);
         for (int j = 0; j < 3; j++) {
             Section previous = null;
             for (int i = -60; i <= 60; i++) {
                 double x = 2.5 * i;
                 double top = 5 + 3 * j + 17 * sin(.07*x + 5*j) + 12 * noise(i + 100*j);
                 var s = new Section(x, -42, 46 - j*3, 0, top + 42,
-                        alpha(0x1a0b18, .97), alpha(0x210f24, .38 + .21*j));
+                        alpha(0x1a0b18, .97), alpha(night > .5 ? 0x131134 : 0x451220, .43 + .21*j));
                 join(previous, s);
                 previous = s;
             }
@@ -93,8 +99,8 @@ public final class GateVista {
         horizon(night);
         // The sea catches the passing front. Its edge overlaps the rock faces instead of ending in midair.
         for (int i = -14; i < 18; i++) {
-            int near = alpha(0x07041c, night * .84);
-            int far = alpha(0x210722, night * .93);
+            int near = alpha(0x130928, night * .75);
+            int far = near;
             double z = i * 5;
             out.vertex(-110, -24.88, z, near);
             out.vertex(110, -24.88, z, near);
@@ -103,7 +109,7 @@ public final class GateVista {
         }
         for (int side : new int[]{-1,1}) {
             glow(side * 22, -15, -1, 39, 74, alpha(0xff4007, .68 * (1 - night)));
-            glow(side * 30, 14, -7, 40, 45, alpha(0x5d2bd4, .46 * night));
+            glow(side * 30, 14, -.4, 32, 43, alpha(0x5d2bd4, .24 * night));
         }
         if (p <= 0) return;
         double bloom = sat((p - .08) / .87);
@@ -114,7 +120,7 @@ public final class GateVista {
             glow(front, -12, -6, 7, 39, alpha(0xc4cbff, sin(PI*p) * .9));
         }
         if (bloom == 0) return;
-        double radius = 17.3 * sqrt(bloom);
+        double radius = 15.6 * sqrt(bloom);
         orbit(0, radius, 2, 0xff020219, 0xff130733);
         glow(0, 0, 1.9, radius, radius*.83, 0xed010315);
         // Warped star trails are anchored to the opening and retain their parallax on approach.
@@ -126,7 +132,7 @@ public final class GateVista {
             int light = alpha(i%3 == 0 ? 0x93bfff : 0xf0fbff, .76 + .24*sin(i + t*2));
             wash(x, y, .95, size*1.8, size*1.8, light, light);
             if (i%32 == 0) {
-                glow(x,y,1.1,.76,.76,0x776c8dff);
+                glow(x,y,1.1,.76,.76,0x996c8dff);
                 glow(x,y,.93,.045,.39,0xf4f3ffff);
                 glow(x,y,.93,.31,.04,0xf4f3ffff);
             }
@@ -167,11 +173,11 @@ public final class GateVista {
 
     private void rift() {
         horizon(0);
-        glow(0, 14, 30, 140, 80, 0xede71c04);
-        glow(0, 4, 17, 55, 55, 0xd5ff5109);
+        glow(0, 14, 30, 140, 80, 0x9be71c04);
+        glow(0, 4, 17, 55, 55, 0x79ff5109);
         for (int side : new int[]{-1, 1}) {
             // Light thrown above the ridge. The ember currents converge on the lintel.
-            glow(side * 19, 19, -1, 36, 43, 0xc0ff1702);
+            glow(side * 19, 19, -1, 36, 43, 0xafff1702);
             glow(side * 19, 19, -4, 14, 25, 0x9cff5608);
             glow(side * 19, 19, -4, 1.2, 55, 0xf9ffc967);
             glow(side * 19, 19, -4, 26, .55, 0xffffc247);
@@ -209,8 +215,8 @@ public final class GateVista {
             double x = side * (base + split * (19.8 - j*1.32) + 9*u*u + wave*(.17 + u*.82));
             double depth = z - 13*u*u + .48*wave;
             double w = side * (1.3 - .55*split + .32*wave);
-            double shine = .58 + .32*sin(18*u-6*t+j) + .1*sin(52*u - 12*t);
-            var r = new Section(x-w*3, y, depth+.45, w*6, 0, 0x12ff1002, 0x90ff2b00);
+            double shine = .44 + .34*sin(18*u-6*t+j) + .2*sin(52*u - 12*t + j*4);
+            var r = new Section(x-w*3, y, depth+.45, w*6, 0, 0x04ff1002, 0x33ff2b00);
             var m = new Section(x-w, y, depth, w*2, 0, 0xfaff7200, 0xf8c21600);
             var c = new Section(x-w*.81, y, depth-.15, w*(.28+shine), 0,
                     alpha(0xfff392, .55+.45*shine), 0x61ff8503);
@@ -232,13 +238,13 @@ public final class GateVista {
                     double turn = 8*u + j*1.37 + 1.25*t;
                     double lift = p * u*u;
                     double span = (1 - u)*28 + 4;
-                    double x = side * (span + (4 + 5*u)*cos(turn) + 4*sin(4*u));
-                    double y = -26 + 3.6*sin(turn) + lift*17 - 4*j*(1-u);
+                    double x = side * (span + (5 + 3*u)*cos(turn) + 3*sin(4*u) + 2*sin(i*34.));
+                    double y = -26 + 4.6*sin(turn) + lift*17 - 4*j*(1-u) + 2*sin(i*17.);
                     double z = -54*(1-u) - 4 + 3*sin(turn + .6);
-                    double scale = (1 - lift*.74) * (7 + 4*noise(i+41*j));
+                    double scale = (1 - lift*.61) * (4.5 + 5*noise(i+41*j));
                     double density = sat((1-u)*16)*sat(u*8);
-                    glow(x, y+scale*.28, z+.27, scale*1.4, scale, alpha(0xa4381e, .54*density));
-                    glow(x, y, z, scale*1.38, scale, alpha(0x090814, .98*density));
+                    glow(x, y+scale*.28, z+.27, scale*1.4, scale, alpha(0x953317, .24*density));
+                    glow(x, y, z, scale*1.38, scale, alpha(0x100d1a, .95*density));
                     glow(x+scale*.19, y-scale*.27, z-.4, scale, scale*.79, alpha(0x03030b, .91*density));
                 }
             }

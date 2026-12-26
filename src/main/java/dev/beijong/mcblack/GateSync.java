@@ -9,6 +9,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 
 /** The server owns the opening. Send a clock and anchor, never the individual trails or rocks. */
 public final class GateSync implements ModInitializer {
@@ -18,16 +19,27 @@ public final class GateSync implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(Frame.TYPE, Frame.CODEC);
     }
 
+    static boolean inRange(BlockPos center, ServerPlayer player) {
+        return center.closerToCenterThan(player.position(), RANGE);
+    }
+
+    static void stop(ServerLevel level, BlockPos center, GateScene gate) {
+        send(level, center, gate, 0, Frame.STOPPED);
+    }
+
     static void send(ServerLevel level, BlockPos center, GateScene gate, double progress, int age) {
         var frame = new Frame(level.dimension().identifier(), center, gate, progress, age);
         for (var player : level.players()) {
-            if ((age < 0 || center.closerToCenterThan(player.position(), RANGE))
+            if ((frame.stopped() || inRange(center, player))
                     && ServerPlayNetworking.canSend(player, Frame.TYPE)) ServerPlayNetworking.send(player, frame);
         }
     }
 
     record Frame(Identifier dimension, BlockPos center, GateScene gate, double progress, int age)
             implements CustomPacketPayload {
+        private static final int STOPPED = -1;
+        boolean stopped() { return age == STOPPED; }
+
         static final Type<Frame> TYPE = new Type<>(Identifier.parse("mcblack:gate"));
         static final StreamCodec<FriendlyByteBuf, Frame> CODEC = StreamCodec.ofMember(Frame::write, Frame::read);
 

@@ -82,7 +82,7 @@ public final class GateShow implements AutoCloseable {
     /** Call once per server tick, including while the pilot waits for the last player. */
     public void tick(double distance, int pearls) {
         boolean unattended = distance > GateSync.RANGE && level.players().stream()
-                .noneMatch(player -> center.closerToCenterThan(player.position(), GateSync.RANGE));
+                .noneMatch(player -> GateSync.inRange(center, player));
         if (unattended || !level.isLoaded(center)) {
             close();
             return;
@@ -138,7 +138,7 @@ public final class GateShow implements AutoCloseable {
 
     @Override
     public void close() {
-        if (!props.isEmpty()) GateSync.send(level, center, scene, 0, -1);
+        if (!props.isEmpty()) GateSync.stop(level, center, scene);
         for (var prop : props) prop.discard();
         props.clear();
     }
