@@ -286,14 +286,10 @@ public final class Flight {
     }
 
     public void tick(UUID id, Controls input, Airspace sky) {
-        tick(id, input, sky, lampOn);
-    }
-
-    public void tick(UUID id, Controls input, Airspace sky, boolean lamp) {
         boolean piloted = pilot != null && pilot.equals(id);
         boolean idling = landed() && !(piloted && input.up && !input.down);
         boolean aboveReserve = heat > CAPACITY / 5;
-        heat = Math.max(0, heat - (idling ? 1 : 4) * (lamp ? 13 : 10));
+        heat = Math.max(0, heat - (idling ? 1 : 4) * (lampOn ? 13 : 10));
         if (lampOn && heat == 0) lamp(copilot, false);
         alarm = aboveReserve && heat <= CAPACITY / 5;
         coasting = heat == 0 ? Math.min(60, coasting + 1) : 0;
