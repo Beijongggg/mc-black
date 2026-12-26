@@ -123,7 +123,7 @@ public final class FogMesh {
                 double y = lamp.y() + (dy + ry*r)*range;
                 double z = lamp.z() + (dz + rz*r)*range;
                 var ray = row[j] = project(lamp, x, y, z);
-                if (i > 0 && j > 0) patch(lamp, previous[j-1], previous[j], ray, row[j-1], 3);
+                if (i > 0 && j > 0) patch(lamp, previous[j-1], previous[j], ray, row[j-1], 1);
                 if (j == rings.length - 1) {
                     var stop = ray.spot() == null ? pull(lamp, x, y, z, 0) : ray.spot();
                     if (end != null) shaft(lamp, end, stop, angle);
@@ -199,7 +199,10 @@ public final class FogMesh {
         }
         // Only refine a cell where the beam straddles a silhouette. Never connect
         // two different faces, even at the finest level.
-        if (depth == 0) return;
+        if (depth == 0) {
+            clip(lamp, new Ray[]{p,q,r,s});
+            return;
+        }
         Ray pq = between(lamp,p,q), qr = between(lamp,q,r);
         Ray rs = between(lamp,r,s), sp = between(lamp,s,p);
         Ray mid = between(lamp,pq,rs);
@@ -207,6 +210,49 @@ public final class FogMesh {
         patch(lamp,pq,q,qr,mid,depth-1);
         patch(lamp,mid,qr,r,rs,depth-1);
         patch(lamp,sp,mid,rs,s,depth-1);
+    }
+
+    // Split a straddling cell at each change of surface. Refine the boundary
+    // along the crossing edges only, without densifying the whole lamp grid.
+    private void clip(BlackTide.Beam lamp, Ray[] ring) {
+        int start = 0;
+        while (start < 4 && connected(ring[start],ring[(start+3)%4])) start++;
+        int end = start + 4;
+        if (start == 4) return;
+        while (start < end) {
+            int last = start;
+            while (last+1 < end && connected(ring[last%4],ring[(last+1)%4])) last++;
+            Ray first = ring[start%4];
+            if (first.spot() != null) {
+                Vertex anchor = edge(lamp, first, ring[(start+3)%4]);
+                Vertex prev = first.spot();
+                for (int i = start+1; i <= last+1; i++) {
+                    Vertex next = i > last ? edge(lamp, ring[last%4], ring[i%4]) : ring[i%4].spot();
+                    if (coplanar(anchor.x(),prev.x(),next.x(),anchor.x())
+                            || coplanar(anchor.y(),prev.y(),next.y(),anchor.y())
+                            || coplanar(anchor.z(),prev.z(),next.z(),anchor.z())) {
+                        face(anchor,prev,next,anchor);
+                    }
+                    prev = next;
+                }
+            }
+            start = last+1;
+        }
+    }
+
+    private Vertex edge(BlackTide.Beam lamp, Ray inside, Ray outside) {
+        for (int step=0; step<6; step++) {
+            Ray mid = between(lamp,inside,outside);
+            if (connected(inside,mid)) inside = mid;
+            else outside = mid;
+        }
+        return inside.spot();
+    }
+
+    private static boolean connected(Ray p, Ray q) {
+        Vertex a = p.spot(), b = q.spot();
+        if (a == null || b == null) return a == b;
+        return Math.abs(a.x()-b.x()) < 1e-7 || Math.abs(a.y()-b.y()) < 1e-7 || Math.abs(a.z()-b.z()) < 1e-7;
     }
 
     private static boolean coplanar(double a, double b, double c, double d) {

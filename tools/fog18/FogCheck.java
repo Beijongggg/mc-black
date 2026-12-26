@@ -1,5 +1,6 @@
 package dev.beijong.mcblack.checks;
 
+import dev.beijong.mcblack.Airframe;
 import dev.beijong.mcblack.BlackTide;
 import dev.beijong.mcblack.FogSync;
 import java.util.Set;
@@ -10,12 +11,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 public final class FogCheck implements FabricClientGameTest {
@@ -44,10 +48,10 @@ public final class FogCheck implements FabricClientGameTest {
             send(world, client, 101, LIGHT);
             Path lit = shot(client, "air");
             camera(world, client, .5, 90, -3.5, 0, 14);
-            send(world, client, 102, LIGHT);
+            send(world, client, 101, LIGHT);
             shot(client, "ground");
             camera(world, client, 3.5, 92, 4.5, 180, 36);
-            send(world, client, 103, LIGHT);
+            send(world, client, 101, LIGHT);
             shot(client, "behind-wall");
             camera(world, client, .5, 104, -11.5, 0, 49);
             send(world, client, 110, LIGHT);
@@ -58,8 +62,69 @@ public final class FogCheck implements FabricClientGameTest {
                 shot(client, "after-" + elapsed);
             }
             check(warm(lit) > warm(dark) + 1000, "no visible spotlight");
+            copilot(world, client);
+            attack(world, client);
         }
         System.out.println("[fog18] PASS");
+    }
+
+    // Static starter airframe. Check the actual block silhouette from the proposed
+    // leaning position without starting a sortie or simulating seat controls.
+    private static void copilot(TestSingleplayerContext world, ClientGameTestContext client) {
+        var deck = new BlockPos(3,104,-14);
+        world.getServer().runOnServer(s -> {
+            for (var part : Airframe.parts()) {
+                var block = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(part.block()));
+                s.overworld().setBlock(deck.offset(part.x(),part.y(),part.z()), block.defaultBlockState(),
+                        Block.UPDATE_CLIENTS);
+            }
+        });
+        camera(world, client, 3.5 + BlackTide.Beam.LEAN_X, 104, -11.5, 1.4f, 51);
+        world.getConnection().waitForChunksRender();
+        send(world, client, 101, LIGHT);
+        shot(client, "copilot");
+    }
+
+    // Let vanilla AI and combat decide the hit. Neither health nor damage is scripted.
+    private static void attack(TestSingleplayerContext world, ClientGameTestContext client) {
+        camera(world, client, -.5, 90, -3.5, 0, 6);
+        send(world, client, 200, LIGHT);
+        var server = world.getServer();
+        float before = server.computeOnServer(s -> {
+            var level = s.overworld();
+            var player = level.players().getFirst();
+            player.setGameMode(GameType.SURVIVAL);
+            check(FogSync.lit(level, LIGHT, player.getX(), player.getY()+1, player.getZ()), "lit before hit");
+            var attacker = new Zombie(level);
+            attacker.snapTo(-.5,90,.65,180,0);
+            attacker.setItemSlot(EquipmentSlot.HEAD, Items.IRON_HELMET.getDefaultInstance());
+            level.addFreshEntity(attacker);
+            attacker.setTarget(player);
+            System.out.println("[fog18] survival at " + player.position() + " lit=true hp=" + player.getHealth());
+            return player.getHealth();
+        });
+        client.waitTicks(3);
+        shot(client, "survival");
+        for (int tick = 201; tick <= 280; tick++) {
+            send(world, client, tick, LIGHT);
+            boolean hit = server.computeOnServer(s -> {
+                var level = s.overworld();
+                var player = level.players().getFirst();
+                if (player.getHealth() >= before) return false;
+                check(player.getLastHurtByMob() instanceof Zombie, "expected a zombie hit");
+                var attacker = player.getLastHurtByMob();
+                check(FogSync.lit(level, LIGHT, player.getX(), player.getY()+1, player.getZ()), "lit after hit");
+                check(FogSync.lit(level, LIGHT, attacker.getX(), attacker.getY()+1, attacker.getZ()), "attacker lit");
+                System.out.println("[fog18] victim=" + player.position() + " lit=true hp=" + player.getHealth()
+                        + " zombie=" + attacker.position() + " lit=true");
+                return true;
+            });
+            if (hit) {
+                shot(client, "hit");
+                return;
+            }
+        }
+        throw new AssertionError("zombies never attacked in the beam");
     }
 
     static void check(boolean ok, String message) {
@@ -101,7 +166,7 @@ public final class FogCheck implements FabricClientGameTest {
     }
 
     static Path shot(ClientGameTestContext client, String name) {
-        var path = client.takeScreenshot(TestScreenshotOptions.of(name).withSize(960, 540).disableCounterPrefix());
+        var path = client.takeScreenshot(TestScreenshotOptions.of(name).withSize(854, 480).disableCounterPrefix());
         System.out.println("[fog18] " + name + " " + path);
         return path;
     }

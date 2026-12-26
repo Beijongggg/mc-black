@@ -25,6 +25,11 @@ class LampWallTest {
         // is in direct view of the bulb. A one-block pavement patch underneath is in shadow.
         assertTrue(patches.stream().anyMatch(q -> Math.abs(q.a().z()+2) < .04
                 && contains(q, 1.15, 3, false)), "dark notch on the exposed wall");
+        for (int height=1; height<=4; height++) {
+            double y = height;
+            assertTrue(patches.stream().anyMatch(q -> Math.abs(q.a().z()+2) < .04
+                    && contains(q,1.03,y,false)), "jagged edge at " + y);
+        }
         assertFalse(patches.stream().anyMatch(q -> q.a().y() < .04
                 && contains(q,3.5,.5,true)), "light leaking behind the wall");
     }
