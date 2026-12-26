@@ -142,4 +142,20 @@ class PursuitTest {
         run.advance(Chase.NETHER, true);
         assertFalse(run.inFog(new Flight.Point(0, 75, 0)));
     }
+
+    @Test void everyScheduledWaveStartsOnSolidFloorWithTwoBlocksOfHeadroom() {
+        var site = new net.minecraft.core.BlockPos(0,124,190);
+        var solid = new java.util.HashSet<net.minecraft.core.BlockPos>();
+        SupplySite.build((x,y,z,block) -> {
+            if (block.equals("air")) solid.remove(site.offset(x,y,z));
+            else solid.add(site.offset(x,y,z));
+        }, SupplySite.Kind.YARD);
+        for (int tick = 2000; tick < 2050; tick += 10) {
+            for (var feet : Horde.arrivals(Chase.OVERWORLD.after(tick),site,0)) {
+                assertTrue(solid.contains(feet.below()), feet.toString());
+                assertFalse(solid.contains(feet), feet.toString());
+                assertFalse(solid.contains(feet.above()), feet.toString());
+            }
+        }
+    }
 }
