@@ -34,8 +34,13 @@ public final class LampCheck implements FabricClientGameTest {
                     for (int i=1; i<=6; i++) crew.add(ScriptCrew.join(s, i));
                 });
                 command("start");
+                server.runOnServer(s -> s.overworld().getPlayerByUUID(id).teleportTo(-7.5, 159, 4.5));
+                client.waitTicks(5);
+                client.getInput().pressKey(o -> o.keyHotbarSlots[8]);
                 client.getInput().lookAt(Helipad.DECK.offset(-2, 1, 3));
                 shot("parked");
+                server.runOnServer(s -> s.overworld().getPlayerByUUID(id).teleportTo(-4.5, 159, 2.5));
+                client.waitTicks(5);
                 command("assemble");
                 command("copilot");
                 server.runOnServer(s -> {
@@ -74,18 +79,18 @@ public final class LampCheck implements FabricClientGameTest {
             var flight = sortie.flight;
             check(flight.airborne() == airborne && flight.lampOn(), "steady state airborne=" + airborne);
             var position = flight.position();
-            var pilot = sortie.player(id);
+            var copilot = sortie.player(id);
             int start = flight.fuelHeat();
             for (int i=0; i<20; i++) sortie.tick();
             int lit = start - flight.fuelHeat();
-            sortie.lamp(pilot);
+            sortie.lamp(copilot);
             start = flight.fuelHeat();
             for (int i=0; i<20; i++) sortie.tick();
             int dark = start - flight.fuelHeat();
             check(dark == (airborne ? 800 : 200) && lit * 10 == dark * 13,
                     "20 ticks dark=" + dark + " lit=" + lit);
             check(position.equals(flight.position()), "stationary");
-            sortie.lamp(pilot);
+            sortie.lamp(copilot);
         });
     }
 
@@ -139,9 +144,11 @@ public final class LampCheck implements FabricClientGameTest {
                     "80 ticks in fog, lit hanger 20 hp, corner hurt");
         });
         scan("ladder");
+        server.runOnServer(s -> check(sortie().status().contains("急撤 Crew6"), "corner named before sweep"));
         look(-13.5, 126, 197.5);
         scan("corner");
-        server.runOnServer(s -> check(!lit(4) && lit(5), "corner team member lit"));
+        server.runOnServer(s -> check(!lit(4) && lit(5) && sortie().status().contains("灯下急撤 Crew6"),
+                "corner team member lit and still at risk"));
         look(-2.5,130,168.5);
         scan("ridge");
         server.runOnServer(s -> check(sortie().flight.yaw() == 0 && !lit(4) && !lit(5),
@@ -152,6 +159,46 @@ public final class LampCheck implements FabricClientGameTest {
         client.runOnClient(mc -> mc.setCameraEntity(mc.level.getPlayerByUUID(ground)));
         shot("ground");
         client.runOnClient(mc -> mc.setCameraEntity(mc.player));
+        client.waitTicks(20);
+        scan("approach");
+        server.runOnServer(s -> deadlines());
+
+    }
+
+    // The server thread batches pursuit steps, so no regeneration or unrelated zombie
+    // hit can change either health measurement while the two deadlines are compared.
+    private void deadlines() {
+        var sortie = sortie();
+        var copilot = sortie.player(id);
+        var hanging = crew.get(4).player();
+        var fresh = crew.get(2).player();
+        check(sortie.climbing(hanging.getUUID()) && lit(4), "still hanging in beam");
+        sortie.pursuit.reset();
+        for (int i=0; i<1880; i++) sortie.pursuit.advance(Chase.OVERWORLD, true);
+        sortie.lamp(copilot);
+        for (int i=0; i<120; i++) sortie.pursuit.tick(sortie, sortie.beam());
+        check(hanging.getHealth() < 20 && hanging.isAlive(), "hanging does not protect from six seconds of fog");
+        var injury = hanging.getHealth();
+        sortie.lamp(copilot);
+        sortie.leave(fresh);
+        fresh.teleportTo(1.5, 125, 190.5);
+        check(lit(2) && lit(4), "beam covers fresh and previously exposed people");
+        for (int i=0; i<100; i++) sortie.pursuit.tick(sortie, sortie.beam());
+        check(hanging.getHealth() == injury && fresh.getHealth() == 20, "five seconds of light preserve injury");
+        copilot.setXRot(0);
+        copilot.setYRot(90);
+        check(!lit(2) && !lit(4), "beam moved away");
+        for (int i=1; i<=200; i++) {
+            sortie.pursuit.tick(sortie, sortie.beam());
+            switch (i) {
+                case 79 -> check(hanging.isAlive(), "+79 hanging alive");
+                case 80 -> check(!hanging.isAlive(), "+80 hanging dead");
+                case 99 -> check(fresh.getHealth() == 20, "+99 fresh hp 20");
+                case 100 -> check(fresh.getHealth() == 18, "+100 fresh hp 18");
+                case 199 -> check(fresh.isAlive(), "+199 fresh alive");
+                case 200 -> check(!fresh.isAlive(), "+200 fresh dead");
+            }
+        }
     }
 
     private boolean lit(int index) {
@@ -182,7 +229,10 @@ public final class LampCheck implements FabricClientGameTest {
     private static Sortie sortie() { return BlackEscape.current(); }
 
     private void shot(String name) {
-        client.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(true));
+        client.runOnClient(mc -> {
+            mc.gui.hud.getChat().clearMessages(true);
+            mc.gui.toastManager().clear();
+        });
         client.waitTicks(5);
         System.out.println("[lamp14] " + client.takeScreenshot(name));
     }
