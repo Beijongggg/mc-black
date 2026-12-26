@@ -25,6 +25,7 @@ public final class BlackEscape implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        DeckSync.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> {
             var root = literal("black");
             root.then(literal("start")

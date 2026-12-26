@@ -1,6 +1,7 @@
 package dev.beijong.mcblack;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Gate-relative blocks. Flight approaches along +Z. The origin is the centre of the opening. */
@@ -8,6 +9,8 @@ public enum GateScene {
     NETHER, END;
 
     public record Cell(int x, int y, int z) {}
+    public static final List<Cell> SOCKETS = List.of(
+            new Cell(-3, -15, -3), new Cell(0, -15, -3), new Cell(3, -15, -3));
 
     public Map<Cell, String> frame() {
         Map<Cell, String> blocks = new LinkedHashMap<>();
@@ -45,9 +48,9 @@ public enum GateScene {
                     blocks.put(new Cell(x, -16, z), Math.abs(x) == 6 ? "gold_block" : "polished_blackstone_bricks");
                 }
             }
-            for (int x = -3; x <= 3; x += 3) {
-                blocks.put(new Cell(x, -16, -3), "gold_block");
-                blocks.put(new Cell(x, -15, -3), "black_concrete");
+            for (var socket : SOCKETS) {
+                blocks.put(new Cell(socket.x(), socket.y() - 1, socket.z()), "gold_block");
+                blocks.put(socket, "black_concrete");
             }
         }
         return blocks;
@@ -61,13 +64,13 @@ public enum GateScene {
 
         public Opening(GateScene gate, int installed) {
             this.gate = gate;
-            lit = gate == END ? Math.clamp(installed, 0, 3) : 0;
-            if (lit == 3) elapsed = 60;
+            lit = gate == END ? Math.clamp(installed, 0, SOCKETS.size()) : 0;
+            if (lit == SOCKETS.size()) elapsed = 60;
         }
 
         public void tick(double distance, int installed) {
-            if (gate == END) lit = Math.clamp(installed, lit, 3);
-            boolean triggered = gate == END ? lit == 3 : distance <= 64;
+            if (gate == END) lit = Math.clamp(installed, lit, SOCKETS.size());
+            boolean triggered = gate == END ? lit == SOCKETS.size() : distance <= 64;
             if (triggered || elapsed > 0) elapsed = Math.min(60, elapsed + 1);
         }
 
