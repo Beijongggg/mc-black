@@ -80,7 +80,7 @@ public final class FlightCheck implements FabricClientGameTest {
 
     // Measure the delay in simulation ticks. A software-rendered frame can take over 50 ms.
     private void observeTick(MinecraftServer s) {
-        crew.forEach(ScriptCrew::acknowledge);
+        crew.forEach(ScriptCrew::tickConnection);
         if (crew.size() != 6) return;
         var pilot = s.getPlayerList().getPlayers().getFirst();
         var input = pilot.getLastClientInput();
@@ -296,6 +296,8 @@ public final class FlightCheck implements FabricClientGameTest {
         server.runOnServer(s -> crew.forEach(bot -> bot.command(s, "leave")));
         command("leave");
         command("disassemble");
+        check(positions("disembarked").stream().allMatch(p -> p.distanceTo(landed.get(1)) < 8),
+                "a player did not disembark near the new landing site");
         var deck = BlockPos.containing(landed.get(1)).offset(-1, 0, -2);
         log("restored at " + deck);
         server.runOnServer(s -> {
