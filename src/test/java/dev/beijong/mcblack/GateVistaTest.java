@@ -12,7 +12,7 @@ class GateVistaTest {
         var before = observe(GateScene.END, ring.progress());
         assertTrue(before.redSky);
         assertFalse(before.stars);
-        for (int tick = 0; tick < 61; tick++) ring.tick(128, 3);
+        for (int tick = 0; tick < 61; tick++) ring.tick(180, 3);
         var after = observe(GateScene.END, ring.progress());
         assertTrue(after.stars && after.night);
         assertFalse(after.redSky);
@@ -27,6 +27,15 @@ class GateVistaTest {
         assertTrue(open.distantSmoke && open.smokeAtSill);
     }
 
+    @Test
+    void starsReachFarBeyondTheRimAndTheFlashClearsTheFlightLine() {
+        var opening = observe(GateScene.END, .5);
+        var stable = observe(GateScene.END, 1);
+        assertTrue(opening.flash);
+        assertFalse(stable.flash);
+        assertTrue(stable.farStars && stable.stars);
+    }
+
     private static View observe(GateScene scene, double opening) {
         var view = new View(scene);
         GateVista.draw(scene, opening, 200, view::vertex);
@@ -37,11 +46,13 @@ class GateVistaTest {
         final GateScene scene;
         View(GateScene scene) { this.scene = scene; }
 
-        boolean redSky, night, stars, distantSmoke, smokeAtSill, lavaInFront;
+        boolean farStars, flash, redSky, night, stars, distantSmoke, smokeAtSill, lavaInFront;
 
         void vertex(double x, double y, double z, int color) {
             int alpha = color >>> 24, red = color >> 16 & 255, blue = color & 255;
             if (alpha < 45) return;
+            if (blue > 210 && red > 100 && alpha > 150 && z > 10 && Math.hypot(x, y) < 13) farStars = true;
+            if (blue > 220 && red > 120 && Math.abs(y) < .1 && Math.abs(x) < 17 && z < 0) flash = true;
             if (Math.abs(x) > 50 && y > 15) {
                 if (red > 90 && red > 2 * blue) redSky = true;
                 if (red < 40 && blue > red) night = true;

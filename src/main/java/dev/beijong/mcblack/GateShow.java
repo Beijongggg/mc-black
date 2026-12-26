@@ -28,6 +28,7 @@ public final class GateShow implements AutoCloseable {
     private final List<BlockPos> lamps = new ArrayList<>();
     private final List<Prop> props = new ArrayList<>();
     private int age;
+    private boolean active;
 
     public static GateShow nether(ServerLevel level, BlockPos center) {
         return new GateShow(level, center, GateScene.NETHER, 0);
@@ -93,44 +94,36 @@ public final class GateShow implements AutoCloseable {
         double p = opening.progress();
         for (int i = lit; i < opening.litSockets(); i++) put(socket(i), Blocks.SEA_LANTERN);
         if (scene == GateScene.END && before < .25 && p >= .25) darken();
-        if (props.isEmpty()) {
-            if (scene == GateScene.NETHER) beacons();
-            else floatingRocks();
-        }
+        if (!active && scene == GateScene.END) floatingRocks();
+        active = true;
         age++;
         for (var prop : props) prop.update(p, age);
         GateSync.send(level, center, scene, p, age);
-    }
-
-    private void beacons() {
-        for (int side : new int[]{-1, 1}) {
-            add(Blocks.STAINED_GLASS.red(), 1, 36, 1, side * 19, 0, -3, 0, 0, true);
-        }
     }
 
     // Keep small satellites attached to each broken chunk as it rises past the cliffs.
     private void floatingRocks() {
         for (int i = 0; i < 22; i++) {
             int side = i % 2 == 0 ? 1 : -1;
-            float size = 1 + i % 4 * .62f;
-            double x = side * (22 + i % 5 * 4.2);
+            float size = i % 5 == 1 ? 4.6f : 1.2f + i % 4 * .76f;
+            double x = side * (23 + i % 5 * 3.3);
             double y = -23 - i % 3;
-            double z = 9 + i % 7 * 3.8;
-            double rise = 23 + (i * 13) % 37;
-            double pull = -side * (i % 5) * .8;
-            add(i % 3 == 0 ? Blocks.GILDED_BLACKSTONE : Blocks.BASALT, size, size, size, x, y, z, pull, rise, false);
+            double z = i % 5 == 1 ? 8 + i % 7 : 11 + i % 7 * 3.5;
+            double rise = 17 + (i * 13) % 37;
+            double pull = -side * (i % 5) * .55;
+            add(i % 3 == 0 ? Blocks.GILDED_BLACKSTONE : Blocks.BASALT, size, size, size, x, y, z, pull, rise);
             if (size < 2) continue;
             add(Blocks.BLACKSTONE, size*.6f, size*.74f, size*.6f,
-                    x + side*size*.62, y + size*.35, z-.5, pull, rise, false);
-            add(Blocks.CRYING_OBSIDIAN, .78f, .78f, .78f,
-                    x + side*.67, y - size, z+.2, pull, rise-1.5, false);
+                    x + side*size*.62, y + size*.35, z-.5, pull, rise);
+            add(size > 3 ? Blocks.MAGMA_BLOCK : Blocks.CRYING_OBSIDIAN, size*.41f, size*.5f, size*.46f,
+                    x + side*.67, y - size*.56, z-.47*size, pull, rise-.4);
         }
     }
 
     private void add(Block block, float width, float height, float depth, double x, double y, double z,
-                     double dx, double dy, boolean beacon) {
+                     double dx, double dy) {
         var corner = Vec3.atCenterOf(center).add(x - width / 2, y - height / 2, z - depth / 2);
-        var prop = new Prop(level, block, new Vector3f(width, height, depth), corner, new Vec3(dx, dy, 0), beacon);
+        var prop = new Prop(level, block, new Vector3f(width, height, depth), corner, new Vec3(dx, dy, 0));
         prop.update(opening.progress(), age);
         level.addFreshEntity(prop);
         props.add(prop);
@@ -138,7 +131,8 @@ public final class GateShow implements AutoCloseable {
 
     @Override
     public void close() {
-        if (!props.isEmpty()) GateSync.stop(level, center, scene);
+        if (active) GateSync.stop(level, center, scene);
+        active = false;
         for (var prop : props) prop.discard();
         props.clear();
     }
@@ -147,7 +141,7 @@ public final class GateShow implements AutoCloseable {
     private static final class Prop extends Display.BlockDisplay {
         private final Vec3 corner, motion;
 
-        Prop(ServerLevel level, Block block, Vector3f size, Vec3 corner, Vec3 motion, boolean beacon) {
+        Prop(ServerLevel level, Block block, Vector3f size, Vec3 corner, Vec3 motion) {
             super(EntityTypes.BLOCK_DISPLAY, level);
             this.corner = corner;
             this.motion = motion;
@@ -157,17 +151,14 @@ public final class GateShow implements AutoCloseable {
             data.store(TAG_BRIGHTNESS, Brightness.CODEC, Brightness.FULL_BRIGHT);
             data.putInt(TAG_POS_ROT_INTERPOLATION_DURATION, 2);
             data.putFloat(TAG_VIEW_RANGE, 3);
-            if (beacon) data.putInt(TAG_GLOW_COLOR_OVERRIDE, 0xff3010);
             readAdditionalSaveData(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), data.buildResult()));
-            setGlowingTag(beacon);
         }
 
         @Override
         public boolean shouldBeSaved() { return false; }
 
         void update(double p, int age) {
-            double bob = motion.y > 0 ? p * .7 * Math.sin(.06 * age + corner.x)
-                    : motion.y < 0 ? 1.35 * Math.sin(.135 * age + corner.x) : 0;
+            double bob = p * .7 * Math.sin(.06 * age + corner.x);
             setPos(corner.x + p * motion.x, corner.y + p * motion.y + bob, corner.z);
         }
     }

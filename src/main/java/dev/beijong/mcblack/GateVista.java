@@ -126,43 +126,84 @@ public final class GateVista {
             glow(front, -12, -6, 7, 39, alpha(0xc4cbff, sin(PI*p) * .9));
         }
         if (bloom == 0) return;
-        double radius = 15.6 * sqrt(bloom);
-        orbit(0, radius, 2, 0xff020219, 0xff130733);
-        glow(0, 0, 1.9, radius, radius*.83, 0xed010315);
-        // Warped star trails are anchored to the opening and retain their parallax on approach.
-        for (int i = 0; i < 780; i++) {
-            double angle = 2*PI * noise(3*i) + t*.035;
-            double r = sqrt(noise(3*i + 1)) * radius * .97;
-            double x = r * cos(angle), y = r * sin(angle);
-            double size = .02 + .085 * pow(noise(3*i+2), 6);
-            int light = alpha(i%3 == 0 ? 0x93bfff : 0xf0fbff, .76 + .24*sin(i + t*2));
-            wash(x, y, .95, size*1.8, size*1.8, light, light);
-            if (i%32 == 0) {
-                glow(x,y,1.1,.76,.76,0x996c8dff);
-                glow(x,y,.93,.045,.39,0xf4f3ffff);
-                glow(x,y,.93,.31,.04,0xf4f3ffff);
-            }
+        double radius = 15.95 * sqrt(bloom);
+        // The interior curves away from the rim. The centre and lip separate when approached at an angle.
+        orbit(0, radius, 23, 0xff020318, 0xff100629);
+        for (int i = 0; i < 96; i++) {
+            double a = i*PI/48, b = (i+1)*PI/48;
+            out.vertex(radius*cos(a), radius*sin(a), 23, 0xff100629);
+            out.vertex(radius*cos(b), radius*sin(b), 23, 0xff100629);
+            out.vertex(radius*cos(b), radius*sin(b), .55, 0xff243783);
+            out.vertex(radius*cos(a), radius*sin(a), .55, 0xff243783);
         }
-        for (int j = 0; j < 7; j++) {
-            Section last = null;
-            for (int i = 0; i <= 72; i++) {
-                double u = i/72.;
-                double a = j*2*PI/7 + noise(j)*.39 + t*.16 + u*(2.45 + noise(42-j));
-                double r = (.06 + .88*u)*radius;
-                double w = sin(u*PI) * (1.2 + .9*sin(j));
-                var s = new Section(r*cos(a),r*sin(a),1.45, w*cos(a),w*sin(a),
-                        alpha(j%2 == 0 ? 0x538bff : 0xce5bff, .38*sin(u*PI)), 0x00122dda);
-                join(last, s);
-                last = s;
-            }
-        }
-        orbit(radius*.60, radius*.955, 1.2, 0x001c34d0, 0x991464ff);
-        orbit(radius*.955, radius, 1.05, 0xff598dff, 0xffeeffff);
-        orbit(radius, radius + 3.6, .8, 0xe89bccff, 0x005a2eff);
-        orbit(radius + .75, radius + .90, .65, 0xab8b75ff, 0xeefbdcff);
+        nebula(radius);
+        starField(radius);
+        orbit(radius*.56, radius, .55, 0x001c34d0, 0x742845b1);
+        for (int i = 0; i < 11; i++) crest(radius, i);
+        // The impact crosses the ring once and yields the centre to the pilot.
+        double flash = pow(sin(PI * p), 9);
         for (int side : new int[]{-1,1}) {
-            glow(side * radius, 0, -.5, 27*bloom, .42, 0x9796cfff);
-            glow(side * radius, 0, -.55, 5*bloom, 7*bloom, 0x907963ff);
+            glow(side * radius, 0, -.5, 28*bloom, .47, alpha(0xbbdcff, .93*flash));
+            glow(side * radius, 0, -.55, 5*bloom, 7*bloom, alpha(0x9676ff, .84*flash));
+        }
+    }
+
+    // A dusty, slanting galactic plane. Cool and hot knots move as one band, split by a dark lane.
+    private void nebula(double radius) {
+        double angle = .58 + .12*sin(t*.21);
+        for (int i = 0; i < 175; i++) {
+            double x = (noise(i*7)*2-1)*radius*.87;
+            double width = 1 - abs(x)/radius;
+            double offset = sin(4*x/radius)*radius*.12;
+            double y = offset + (noise(i*7+1) - .5)*radius*.67*width;
+            double size = radius*(.05 + noise(i+82)*.31)*width;
+            int tint = i%4 == 0 ? 0xde83c2 : x > 0 ? 0x2477e8 : 0x6d42c9;
+            if (i >= 130) {
+                y = offset + (noise(i*7+2)-.5)*radius*.12*width;
+                size *= .46;
+                tint = 0x03051d;
+            }
+            glow(x*cos(angle)-y*sin(angle), x*sin(angle)+y*cos(angle), i < 130 ? 19 : 16,
+                    size, size*.84, alpha(tint, i < 130 ? .23 : .52));
+        }
+    }
+
+    private void starField(double radius) {
+        for (int i = 0; i < 1450; i++) {
+            double depth = noise(i+63);
+            double angle = 2*PI*noise(3*i) + t*(.025 - depth*.021);
+            double r = sqrt(noise(3*i + 1))*radius*.97;
+            double x = r*cos(angle), y = r*sin(angle), z = 1 + 14*depth;
+            double size = .013 + .065*pow(noise(3*i+2), 7);
+            int light = alpha(i%3 == 0 ? 0x93bfff : 0xf0fbff, .76 + .24*sin(i + t*2));
+            if (i%43 == 0) {
+                glow(x,y,z,.64,.64,0x896c8dff);
+                glow(x,y,z,.035,.26,0xecf3ffff);
+                glow(x,y,z,.21,.035,0xecf3ffff);
+            }
+            wash(x, y, z, size*1.8, size*1.8, light, light);
+        }
+    }
+
+    // Short arcs with unequal lengths leave shadow on the rim. The aperture itself stays circular.
+    private void crest(double radius, int layer) {
+        double phase = noise(51*layer)*2*PI + t*(.24 + .13*noise(layer));
+        Section last = null, halo = null;
+        for (int i = 0; i <= 64; i++) {
+            double u = i/64.;
+            double a = phase + u*(1.4 + noise(layer+4)*1.9);
+            double light = pow(sin(PI*u), 2);
+            double r = radius*(1 - .07*noise(layer-17)*(1-u) + .008*sin(a*6 - t*3));
+            double w = light*(.18 + .6*noise(layer));
+            double x = cos(a), y = sin(a);
+            var edge = new Section(r*x, r*y, .37, w*x, w*y,
+                    alpha(layer%2==0 ? 0x70e0ff : 0xb89cff, light), 0x00684cfb);
+            var aura = new Section((r+w)*x, (r+w)*y, .42, -3.4*x, -3.4*y,
+                    alpha(layer%2==0 ? 0x1368ff : 0x7445ef, .6*light), 0x0005247a);
+            join(halo, aura);
+            join(last, edge);
+            last = edge;
+            halo = aura;
         }
     }
 
