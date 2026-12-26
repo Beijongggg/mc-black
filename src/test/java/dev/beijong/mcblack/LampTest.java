@@ -73,4 +73,20 @@ class LampTest {
         assertEquals(7, afterTurn.x(), .05);
         assertTrue(afterTurn.contains(-5, 161, 12));
     }
+
+    @Test void crewCanDistinguishAnInjuredPersonInTheLightFromOneInClosingFog() {
+        var survivor = new Exposure();
+        for (int i=0; i<59; i++) survivor.step(true, false);
+        assertEquals("", survivor.warning("Crew6", false));
+        survivor.step(true, false);
+        assertEquals(" §c急撤 Crew6", survivor.warning("Crew6", false));
+        survivor.step(true, true);
+        assertEquals(" §e灯下急撤 Crew6", survivor.warning("Crew6", true));
+        survivor.step(true, false);
+        assertEquals(" §6回雾急撤 Crew6", survivor.warning("Crew6", false));
+        for (int i=1; i<40; i++) survivor.step(true, false);
+        assertEquals(" §c急撤 Crew6", survivor.warning("Crew6", false));
+        survivor.step(false, false);
+        assertEquals("", survivor.warning("Crew6", false));
+    }
 }

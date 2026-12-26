@@ -233,9 +233,10 @@ public final class Sortie implements Flight.Airspace {
         if (blocks.isEmpty()) return "待装配。空手右键磁石或 /black assemble。";
         String phase = flight.fuelHeat() == 0 ? (flight.airborne() ? "下沉" : "停机")
                 : flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
+        String warning = flight.lampOn() ? pursuit.warning(level, beam()) : "";
         return (level.dimension() == Level.NETHER ? GateRoute.END : GateRoute.NETHER).hud(flight, phase)
                 + (flight.lampOn() ? " §e灯+30%" : "")
-                + (level.dimension() == Level.OVERWORLD ? Supplies.markers(flight) : "");
+                + (!warning.isEmpty() ? warning : level.dimension() == Level.OVERWORLD ? Supplies.markers(flight) : "");
     }
 
     void tick() {
