@@ -9,6 +9,10 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -20,6 +24,7 @@ final class Assembly {
     static final BlockPos HUB = new BlockPos(0, 4, 0);
     private static final int MOVE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
+    final Map<BlockPos, SimpleContainer> cargo = new LinkedHashMap<>();
     final Set<BlockPos> placed = new LinkedHashSet<>();
     private BlockPos origin = Helipad.DECK;
     private int turns;
@@ -69,19 +74,41 @@ final class Assembly {
             if (!parts.contains(feet.below()) || actual.containsKey(feet) || actual.containsKey(feet.above()))
                 return "座位下需要地板，身体和头顶请留空。检查局部格 " + feet.toShortString();
         }
-        for (BlockPos offset : parts) {
-            var state = actual.get(offset);
-            if (state.hasBlockEntity() || !state.getFluidState().isEmpty())
-                return "请先取下装有物品、含水或带方块实体的部件。";
-        }
         Rotation undo = Rotation.values()[Math.floorMod(-turns, 4)];
         Rotation facing = Rotation.values()[turns];
+        var barrels = new LinkedHashMap<BlockPos, BarrelBlockEntity>();
+        for (BlockPos offset : parts) {
+            var state = actual.get(offset);
+            if (state.is(Blocks.BARREL) && level.getBlockEntity(origin.offset(offset.rotate(facing)))
+                    instanceof BarrelBlockEntity barrel) {
+                barrels.put(offset, barrel);
+                continue;
+            }
+            if (state.hasBlockEntity() || !state.getFluidState().isEmpty())
+                return "储物请用木桶，先取下其他方块实体及含水部件。";
+        }
+        // Only move stacks after every assembly check. Empty the source before removing the block.
         for (var offset : parts) {
-            blocks.put(offset, actual.get(offset).rotate(undo));
+            var state = actual.get(offset).rotate(undo);
+            var barrel = barrels.get(offset);
+            if (barrel != null) {
+                var hold = new SimpleContainer(barrel.getContainerSize());
+                moveStacks(barrel, hold);
+                cargo.put(offset, hold);
+                state = state.setValue(BarrelBlock.OPEN, false);
+            }
+            blocks.put(offset, state);
             level.setBlock(origin.offset(offset.rotate(facing)), Blocks.AIR.defaultBlockState(), MOVE);
         }
         placed.clear();
         return "装配完成，共 " + blocks.size() + " 格。/black pilot 进入驾驶席，copilot 进入副驾，board 登机。";
+    }
+
+    private static void moveStacks(Container source, Container target) {
+        for (int slot = 0; slot < source.getContainerSize(); slot++) {
+            target.setItem(slot, source.removeItemNoUpdate(slot));
+        }
+        target.setChanged();
     }
 
     /** Snap to the closest cardinal heading. Check every destination before changing the first one. */
@@ -102,6 +129,11 @@ final class Assembly {
             level.setBlock(part.getKey(), part.getValue(), MOVE);
             placed.add(part.getKey());
         }
+        for (var stored : cargo.entrySet()) {
+            var pos = target.offset(stored.getKey().rotate(facing));
+            moveStacks(stored.getValue(), (BarrelBlockEntity) level.getBlockEntity(pos));
+        }
+        cargo.clear();
         flight.align(target.getX() + 0.5, target.getZ() + 0.5, 90 * turns);
         blocks.clear();
         return true;

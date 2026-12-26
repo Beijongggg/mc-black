@@ -23,7 +23,7 @@ public final class Airframe {
                 "RRRRR", "RDDDR", "YDDDY", "DDMDD", "YDDDY", "WDDDW", "RRRRR", "LRL");
         // 三格宽的侧门，两格高的通道。副驾与前风挡位置留空。
         layer(parts, 0, -10, "R");
-        layer(parts, 0, -3, "RWWWR", "R...R");
+        layer(parts, 0, -3, "RCWTR", "R...R");
         layer(parts, 0, 3, "R...R");
         layer(parts, 1, -10,
                 "R", "WWRWW", "R", "W", "R", "RRR", "RRR", "WWWWW", "W...W");
@@ -51,6 +51,8 @@ public final class Airframe {
                 char material = row.charAt(i);
                 if (material == '.') continue;
                 String block = switch (material) {
+                    case 'C' -> "barrel";
+                    case 'T' -> "crafting_table";
                     case 'M' -> "lodestone";
                     case 'I' -> "iron_block";
                     case 'R' -> "red_concrete";
