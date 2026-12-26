@@ -8,4 +8,4 @@ out/
 .project
 .settings/
 .vscode/
-logs/
+/logs/
