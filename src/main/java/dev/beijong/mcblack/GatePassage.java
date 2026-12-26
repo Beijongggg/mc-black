@@ -11,6 +11,10 @@ import net.minecraft.world.level.block.Blocks;
 /** One-way route in the reserved area of a fresh game world. */
 final class GatePassage {
     private GateShow show;
+    private final EndGate ring = new EndGate();
+    private int coast = 485;
+
+    int pearls() { return ring.pearls(); }
     private int clearedThrough = -19;
     private int nextApproach = -64;
 
@@ -19,6 +23,7 @@ final class GatePassage {
         var flight = sortie.flight;
         if (level.dimension() == Level.NETHER) {
             netherThrough(level, (int) flight.position().z() + 96);
+            approachRing(level, flight);
             return;
         }
         if (level.dimension() != Level.OVERWORLD) return;
@@ -55,6 +60,30 @@ final class GatePassage {
         }
     }
 
+    private void approachRing(ServerLevel level, Flight flight) {
+        var gate = GateRoute.END;
+        double distance = gate.distance(flight.position());
+        if (show == null) {
+            if (distance > 260) return;
+            // Reserve the cavern once. Spread it across the last 100 blocks before the vista.
+            int through = distance > 168 ? Math.min(590, coast) : 590;
+            for (; coast <= through; coast++) {
+                clear(level, new BlockPos(-46, 50, coast), new BlockPos(46, 115, coast));
+                for (int x = -46; x <= 46; x++) {
+                    var surface = new BlockPos(x, 49, coast);
+                    int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+                    boolean edge = coast == 485 || coast == 590 || Math.abs(x) == 46;
+                    level.setBlock(surface.below(), Blocks.BASALT.defaultBlockState(), flags);
+                    level.setBlock(surface, (edge ? Blocks.BLACKSTONE : Blocks.LAVA).defaultBlockState(), flags);
+                }
+            }
+            if (distance > 168) return;
+            netherThrough(level, 570);
+            show = GateShow.end(level, gate.center, pearls());
+        }
+        show.tick(distance, pearls());
+    }
+
     private static void ticket(ServerLevel level, Flight.Point exit) {
         var block = BlockPos.containing(exit.x(), exit.y(), exit.z());
         level.getChunkSource().addTicketWithRadius(TicketType.PORTAL, ChunkPos.containing(block), 3);
@@ -65,6 +94,7 @@ final class GatePassage {
         int end = Math.min(570, z);
         if (end <= clearedThrough) return;
         clear(level, new BlockPos(-18, 54, clearedThrough + 1), new BlockPos(18, 96, end));
+        Supplies.nether(level, clearedThrough, end);
         clearedThrough = end;
     }
 

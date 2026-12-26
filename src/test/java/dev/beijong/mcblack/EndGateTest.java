@@ -5,6 +5,17 @@ import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
 class EndGateTest {
+
+    @Test void theNavigatorCanDistinguishLandingAndRopeSitesFromTheGate() {
+        var flight = new Flight();
+        flight.relocate(GateRoute.NETHER.exit);
+        var hud = Supplies.netherMarkers(flight);
+        assertTrue(hud.contains("宽台145m") && hud.contains("窄台300m"), hud);
+        flight.relocate(new Flight.Point(.5, 75, 392.5));
+        var reserve = Supplies.netherMarkers(flight);
+        assertTrue(reserve.contains("宽台73m") && !reserve.contains("窄台"), reserve);
+    }
+
     @Test void onlyThreeDistinctSocketsOpenTheRingInAnyOrder() {
         var ring = new EndGate();
         assertFalse(ring.open());
