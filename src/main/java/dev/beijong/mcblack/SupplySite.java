@@ -22,6 +22,7 @@ public final class SupplySite {
         }
     }
 
+    private static final int LOT_MIN_X = -15, LOT_MAX_X = -6, LOT_MIN_Z = 7, LOT_MAX_Z = 15;
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static Terrain terrain(ServerLevel level, BlockPos center) {
         var states = new HashMap<String, BlockState>();
@@ -40,7 +41,11 @@ public final class SupplySite {
     /** Generate once in a dedicated arena, before stocking the returned chest. */
     public static BlockPos build(ServerLevel level, Kind kind, BlockPos center) {
         build(terrain(level, center), kind);
-        return open(kind) ? center.offset(-11, 1, 0) : center.offset(0, 1, 3);
+        return center.offset(chest(kind));
+    }
+
+    private static BlockPos chest(Kind kind) {
+        return open(kind) ? new BlockPos(-11, 1, 0) : new BlockPos(0, 1, 3);
     }
 
     private static boolean open(Kind kind) {
@@ -52,12 +57,12 @@ public final class SupplySite {
             apron(t, kind == Kind.YARD);
             if (kind == Kind.YARD) street(t);
             mast(t, -13, 0);
-            t.put(-11, 1, 0, "chest");
         } else {
             ledge(t, kind == Kind.ROOF);
             mast(t, 0, 5);
-            t.put(0, 1, 3, "chest");
         }
+        var chest = chest(kind);
+        t.put(chest.getX(), chest.getY(), chest.getZ(), "chest");
     }
 
     private static void ledge(Terrain t, boolean roof) {
@@ -127,7 +132,7 @@ public final class SupplySite {
                 t.put(14, 4, z, "sea_lantern");
             }
         }
-        for (int x = -15; x <= -6; x++) for (int z = 7; z <= 15; z++)
+        for (int x = LOT_MIN_X; x <= LOT_MAX_X; x++) for (int z = LOT_MIN_Z; z <= LOT_MAX_Z; z++)
             t.put(x, 0, z, "moss_block");
         for (int x = -14; x <= -10; x++) for (int z = 12; z <= 14; z++) {
             if (x == -14 || x == -10 || z == 12 || z == 14) {
@@ -168,7 +173,7 @@ public final class SupplySite {
     public static void quake(Terrain t, Lift lift, boolean rising, int step) {
         if (step < 1 || step > 8) throw new IllegalArgumentException("quake step must be 1..8");
         if (rising) {
-            for (int x = -15; x <= -6; x++) for (int z = 7; z <= 15; z++) {
+            for (int x = LOT_MIN_X; x <= LOT_MAX_X; x++) for (int z = LOT_MIN_Z; z <= LOT_MAX_Z; z++) {
                 for (int y = step + 6; y >= step - 2; y--) lift.copyOneHigher(x, y, z);
                 t.put(x, step - 2, z, step%3 == 0 ? "granite" : "stone");
             }
