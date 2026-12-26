@@ -82,6 +82,11 @@ public final class GateShow implements AutoCloseable {
 
     /** Call once per server tick, including while the pilot waits for the last player. */
     public void tick(double distance, int pearls) {
+        tick(distance, pearls, this::socket);
+    }
+
+    /** The live players choose the order, while demo scenes illuminate left to right. */
+    void tick(double distance, int pearls, java.util.function.IntFunction<BlockPos> installed) {
         boolean unattended = distance > GateSync.RANGE && level.players().stream()
                 .noneMatch(player -> GateSync.inRange(center, player));
         if (unattended || !level.isLoaded(center)) {
@@ -92,7 +97,7 @@ public final class GateShow implements AutoCloseable {
         double before = opening.progress();
         opening.tick(distance, pearls);
         double p = opening.progress();
-        for (int i = lit; i < opening.litSockets(); i++) put(socket(i), Blocks.SEA_LANTERN);
+        for (int i = lit; i < opening.litSockets(); i++) put(installed.apply(i), Blocks.SEA_LANTERN);
         if (scene == GateScene.END && before < .25 && p >= .25) darken();
         if (!active && scene == GateScene.END) floatingRocks();
         active = true;

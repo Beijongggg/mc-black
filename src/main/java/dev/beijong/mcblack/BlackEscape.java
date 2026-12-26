@@ -13,6 +13,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 
@@ -61,6 +64,20 @@ public final class BlackEscape implements ModInitializer {
             dispatcher.register(root);
         });
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            var pos = hit.getBlockPos();
+            var stack = player.getItemInHand(hand);
+            if (level.dimension() == Level.NETHER && !player.isSpectator()
+                    && stack.is(Items.ENDER_PEARL) && EndGate.socket(pos)) {
+                var state = level.getBlockState(pos);
+                if (state.is(Blocks.CONCRETE.black()) || state.is(Blocks.SEA_LANTERN)) {
+                    // Claim the click on both sides so ordinary use-in-air cannot throw the pearl.
+                    if (level.isClientSide()) return InteractionResult.SUCCESS;
+                    if (current != null && player instanceof ServerPlayer p && level == current.level) {
+                        p.sendSystemMessage(Component.literal(current.gates.offer(current, p, pos, stack)));
+                        return InteractionResult.SUCCESS_SERVER;
+                    }
+                }
+            }
             if (current != null && player instanceof ServerPlayer p && hand == InteractionHand.MAIN_HAND
                     && p.getMainHandItem().isEmpty() && current.isController(p, hit.getBlockPos())) {
                 p.sendSystemMessage(Component.literal(current.assemble(p)));

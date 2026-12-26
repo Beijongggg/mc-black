@@ -5,6 +5,14 @@ import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
 class EndGateTest {
+    @Test void theActualClickedSocketLightsAndAnAlreadyLitOneCostsNothing() {
+        var ring = new EndGate();
+        var right = new BlockPos(3, 60, 547);
+        assertTrue(ring.install(right));
+        assertEquals(java.util.List.of(right), ring.lit());
+        assertFalse(ring.install(right));
+        assertEquals(java.util.List.of(right), ring.lit());
+    }
 
     @Test void theNavigatorCanDistinguishLandingAndRopeSitesFromTheGate() {
         var flight = new Flight();

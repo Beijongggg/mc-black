@@ -12,7 +12,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.Display;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -24,6 +24,7 @@ public final class EndCheck implements FabricClientGameTest {
     private ClientGameTestContext client;
     private TestServerContext server;
     private Sortie aircraft;
+    private UUID id;
     private volatile String hud = "";
     private Map<BlockPos, BlockState> built;
     private static final BlockPos BARREL = new BlockPos(-1, 0, -3);
@@ -38,7 +39,8 @@ public final class EndCheck implements FabricClientGameTest {
         try (var world = client.worldBuilder().adjustSettings(w -> w.setAllowCommands(true)).create()) {
             server = world.getServer();
             world.getConnection().waitForChunksDownload();
-            client.getInput().resizeWindow(1280, 720);
+            id = client.computeOnClient(mc -> mc.player.getUUID());
+            client.getInput().resizeWindow(960, 540);
             client.runOnClient(mc -> mc.options.guiScale().set(2));
             try {
                 server.runOnServer(s -> {
@@ -49,6 +51,7 @@ public final class EndCheck implements FabricClientGameTest {
                 client.waitTicks(12);
                 approach();
                 sites();
+                install();
             } finally {
                 server.runOnServer(s -> {
                     crew.forEach(bot -> bot.disconnect(s));
@@ -63,6 +66,7 @@ public final class EndCheck implements FabricClientGameTest {
     private void approach() {
         server.runOnServer(s -> {
             aircraft = BlackEscape.current();
+            aircraft.player(id).setGameMode(GameType.SURVIVAL);
             var pilot = crew.getFirst().player();
             var pos = PLANK.above(160);
             s.overworld().setBlock(pos, Blocks.OAK_PLANKS.defaultBlockState(), 2);
@@ -107,6 +111,62 @@ public final class EndCheck implements FabricClientGameTest {
             log("three chests, six pearls, lava and three empty sockets");
         });
         check(hud.contains("末地门") && hud.contains("宽台") && hud.contains("0/3"), hud);
+    }
+
+    private static final Flight.Point PICKUP = new Flight.Point(3.5, 74, 544.5);
+
+    private void install() {
+        server.runOnServer(s -> {
+            var f = aircraft.flight;
+            f.holdAt(PICKUP);
+            var placer = aircraft.player(id);
+            placer.getInventory().setItem(4, new ItemStack(Items.ENDER_PEARL, 4));
+            // The client has the first cabin spot. Shorten the walk to the doorway.
+            for (int i = 0; i < 15; i++) f.walk(id, 0, -1, 0, false,
+                    (x, y, z) -> aircraft.blocks.containsKey(new BlockPos(x, y, z)));
+            crew.getFirst().command(s, "ladder");
+        });
+        client.waitTicks(20);
+        var input = client.getInput();
+        input.lookAt(0, 15);
+        input.holdKey(o -> o.keyShift);
+        input.holdKeyFor(o -> o.keyJump, 5);
+        client.waitTicks(73);
+        input.releaseKey(o -> o.keyShift);
+        client.waitTicks(6);
+        server.runOnServer(s -> {
+            var player = aircraft.player(id);
+            log("ladder landed " + player.position() + " " + aircraft.status());
+            check(aircraft.flight.aboard() == 6 && !aircraft.climbing(id) && Math.abs(player.getY() - 60) < .2, "ladder descent");
+            player.teleportTo(.5, 60, 545.5);
+        });
+        client.waitTicks(8);
+        input.pressKey(o -> o.keyHotbarSlots[4]);
+        input.lookAt(0, 15);
+        capture("sockets");
+        click(3, 1);
+        click(3, 1);
+        click(-3, 2);
+        click(0, 3);
+        input.lookAt(0, -35);
+        client.waitTicks(62);
+        capture("opened");
+    }
+
+    private void click(int x, int filled) {
+        var pos = new BlockPos(x, 60, 547);
+        var input = client.getInput();
+        input.lookAt(pos);
+        client.waitTicks(5);
+        input.pressKey(o -> o.keyUse);
+        client.waitTicks(7);
+        server.runOnServer(s -> {
+            var state = aircraft.level.getBlockState(pos);
+            var pearls = aircraft.player(id).getMainHandItem().getCount();
+            log("clicked " + x + " state=" + state + " hand=" + pearls + " " + aircraft.status());
+            check(state.is(Blocks.SEA_LANTERN) && pearls == 4 - filled, "clicked pearl " + x);
+            check(aircraft.status().contains(filled + "/3") && aircraft.level.dimension() == Level.NETHER, "manual opening");
+        });
     }
 
     private void observe(MinecraftServer s) {

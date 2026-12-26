@@ -1,6 +1,7 @@
 package dev.beijong.mcblack;
 
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
@@ -9,10 +10,14 @@ import net.minecraft.core.BlockPos;
 final class EndGate {
     private static final Set<BlockPos> SOCKETS = GateScene.SOCKETS.stream()
             .map(c -> GateRoute.END.center.offset(c.x(), c.y(), c.z())).collect(Collectors.toUnmodifiableSet());
-    private final Set<BlockPos> filled = new HashSet<>();
+    private final List<BlockPos> filled = new ArrayList<>();
+
+    static boolean socket(BlockPos pos) { return SOCKETS.contains(pos); }
+
+    List<BlockPos> lit() { return List.copyOf(filled); }
 
     boolean install(BlockPos socket) {
-        return SOCKETS.contains(socket) && filled.add(socket.immutable());
+        return socket(socket) && !filled.contains(socket) && filled.add(socket.immutable());
     }
 
     int pearls() { return filled.size(); }

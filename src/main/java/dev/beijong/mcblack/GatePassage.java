@@ -2,6 +2,8 @@ package dev.beijong.mcblack;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -15,6 +17,18 @@ final class GatePassage {
     private int coast = 485;
 
     int pearls() { return ring.pearls(); }
+
+    String offer(Sortie sortie, ServerPlayer player, BlockPos socket, ItemStack hand) {
+        var feet = player.blockPosition();
+        if (show == null || player.level() != sortie.level || !player.isAlive()
+                || sortie.flight.crew().containsKey(player.getUUID()) || sortie.climbing(player.getUUID())
+                || !player.onGround() || Math.abs(feet.getX()) > 6 || feet.getY() != 60
+                || feet.getZ() < 542 || feet.getZ() >= 550 || !socket.closerToCenterThan(player.position(), 5))
+            return "请先沿绳梯登上门框平台。";
+        if (!ring.install(socket)) return "这颗珠已经点亮。";
+        hand.shrink(1);
+        return ring.open() ? "末地门已开启！沿梯回机，等全员登机后再飞入。" : "末影珍珠 " + pearls() + "/3";
+    }
     private int clearedThrough = -19;
     private int nextApproach = -64;
 
@@ -81,7 +95,7 @@ final class GatePassage {
             netherThrough(level, 570);
             show = GateShow.end(level, gate.center, pearls());
         }
-        show.tick(distance, pearls());
+        show.tick(distance, pearls(), ring.lit()::get);
     }
 
     private static void ticket(ServerLevel level, Flight.Point exit) {
