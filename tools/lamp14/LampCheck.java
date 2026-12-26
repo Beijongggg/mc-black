@@ -1,5 +1,7 @@
 package dev.beijong.mcblack;
 
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +23,7 @@ public final class LampCheck implements FabricClientGameTest {
     private ClientGameTestContext client;
     private TestServerContext server;
     private UUID id;
+    private int leaked;
 
     @Override public void runTest(ClientGameTestContext context) {
         client = context;
@@ -70,6 +73,7 @@ public final class LampCheck implements FabricClientGameTest {
                 });
             }
         }
+        check(leaked < 100, "no broad sky holes below the fog line");
         System.out.println("[lamp14] PASS");
     }
 
@@ -247,7 +251,27 @@ public final class LampCheck implements FabricClientGameTest {
             mc.gui.toastManager().clear();
         });
         client.waitTicks(5);
-        System.out.println("[lamp14] " + client.takeScreenshot(name));
+        var path = client.takeScreenshot(name);
+        System.out.println("[lamp14] " + path);
+        if (name.equals("corner") || name.equals("ridge")) leaked = Math.max(leaked, sky(path));
+    }
+
+    // Both 854x480 shots look down at the back of the rescue site. This patch
+    // lies below the skyline, beyond the team, inside the swept area.
+    private static int sky(Path path) {
+        try {
+            var image = ImageIO.read(path.toFile());
+            int pixels = 0;
+            for (int y=175; y<215; y++) for (int x=380; x<475; x++) {
+                int rgb = image.getRGB(x,y);
+                int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+                if (b >= 205 && g > 160 && b > r + 40) pixels++;
+            }
+            System.out.println("[lamp14] " + path.getFileName() + " sky=" + pixels + "/3800");
+            return pixels;
+        } catch (java.io.IOException ex) {
+            throw new AssertionError(ex);
+        }
     }
 
     private void command(String action) {

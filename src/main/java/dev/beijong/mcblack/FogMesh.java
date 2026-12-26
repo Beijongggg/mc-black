@@ -22,6 +22,7 @@ public final class FogMesh {
 
     public static List<Quad> capture(FogField field, BlackTide.Scene scene, double x, double y, double z) {
         var mesh = new FogMesh(field, scene);
+        mesh.depth(x, y, z);
         mesh.surface(Math.floor(x), Math.floor(z));
         mesh.haze(x, y, z);
         if (field.beam() != null) mesh.lamp(field.beam());
@@ -59,6 +60,30 @@ public final class FogMesh {
         double a = (1-u)*ash(i,j) + u*ash(i+1,j);
         double b = (1-u)*ash(i,j+1) + u*ash(i+1,j+1);
         return (1-v)*a + v*b;
+    }
+
+    // A beam opens the surface. Deep below a broken street or past a ridge
+    // its light still dies in the bank, even if the terrain ends in open sky.
+    private void depth(double cx, double cy, double cz) {
+        var tide = field.tide();
+        if (cz > tide.frontZ() + 112) return;
+        var previous = new Vertex[26];
+        for (int j = 0; j < previous.length; j++) {
+            var row = new Vertex[previous.length];
+            double z = cz + j * 8 - 100;
+            if (z > tide.frontZ() + 24) break;
+            for (int i = 0; i < row.length; i++) {
+                double x = cx + i * 8 - 100;
+                double distance = Math.max(Math.abs(x-cx), Math.abs(z-cz));
+                double depth = 20 - 16 * clamp((distance-64)/24);
+                double y = Math.min(cy, tide.height(x,z)) - depth;
+                double density = clamp((100-distance)/12) * clamp((tide.frontZ()+12-z)/8);
+                int shade = 0x070d16 + (int)(cloud(x*.07, z*.07-tide.tick()*.01)*12)*0x010101;
+                row[i] = new Vertex(x,y,z,tint(shade,density));
+                if (i > 0 && j > 0) face(previous[i-1], row[i-1], row[i], previous[i]);
+            }
+            previous = row;
+        }
     }
 
     private void surface(double cx, double cz) {
