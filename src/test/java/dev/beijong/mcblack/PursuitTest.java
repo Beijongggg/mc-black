@@ -113,4 +113,33 @@ class PursuitTest {
         assertTrue(top - column.get(-28) >= 3);
         assertEquals(0, column.get(-11));
     }
+
+    @Test void reinforcementsComeFromStreetCornerAndBeyondRidgeButStayBounded() {
+        var yard = new net.minecraft.core.BlockPos(0,124,190);
+        assertTrue(Horde.arrivals(Chase.OVERWORLD.after(200), yard, 0).isEmpty());
+        var wave = Horde.arrivals(Chase.OVERWORLD.after(2000), yard, 0);
+        assertTrue(wave.stream().anyMatch(p -> p.getZ() < 165));
+        assertTrue(wave.stream().anyMatch(p -> p.getZ() > 200 && p.getX() < -8));
+        assertTrue(wave.stream().anyMatch(p -> p.getX() > 0));
+        assertTrue(wave.size() <= 4);
+        assertTrue(Horde.arrivals(Chase.OVERWORLD.after(2001), yard, 0).isEmpty());
+        assertNotEquals(wave, Horde.arrivals(Chase.OVERWORLD.after(2010), yard, 0));
+        assertEquals(1, Horde.arrivals(Chase.OVERWORLD.after(2010), yard, 31).size());
+        assertTrue(Horde.arrivals(Chase.OVERWORLD.after(2040), yard, 32).isEmpty());
+    }
+
+    @Test void preparationIsFreeButDisassemblyCannotStopTheChaseAndRecoveryStartsAFreshClock() {
+        var run = new Pursuit();
+        var point = new Flight.Point(0, 159, 0);
+        for (int i = 0; i < 6000; i++) run.advance(Chase.OVERWORLD, false);
+        assertFalse(run.inFog(point));
+        run.advance(Chase.OVERWORLD, true);
+        for (int i = 0; i < 4000; i++) run.advance(Chase.OVERWORLD, false);
+        assertTrue(run.inFog(point));
+        run.reset();
+        assertFalse(run.inFog(point));
+        for (int i = 0; i < 4000; i++) run.advance(Chase.OVERWORLD, true);
+        run.advance(Chase.NETHER, true);
+        assertFalse(run.inFog(new Flight.Point(0, 75, 0)));
+    }
 }
