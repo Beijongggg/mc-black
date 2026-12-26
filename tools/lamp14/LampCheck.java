@@ -143,10 +143,13 @@ public final class LampCheck implements FabricClientGameTest {
             check(crew.get(4).player().getHealth() == 20 && crew.get(5).player().getHealth() < 20,
                     "80 ticks in fog, lit hanger 20 hp, corner hurt");
         });
-        scan("ladder");
+        // Advancing the fog clock alone doesn't tick pathfinding. Let pursuers run
+        // under normal AI while the copilot holds the light over the ladder.
+        client.waitTicks(32);
+        int inbound = scan("ladder");
         server.runOnServer(s -> check(sortie().status().contains("急撤 Crew6"), "corner named before sweep"));
         look(-13.5, 126, 197.5);
-        scan("corner");
+        int street = scan("corner");
         server.runOnServer(s -> check(!lit(4) && lit(5) && sortie().status().contains("灯下急撤 Crew6"),
                 "corner team member lit and still at risk"));
         look(-2.5,130,168.5);
@@ -154,14 +157,20 @@ public final class LampCheck implements FabricClientGameTest {
         server.runOnServer(s -> check(sortie().flight.yaw() == 0 && !lit(4) && !lit(5),
                 "ridge, nobody lit, heading unchanged"));
         look(1.5,126,190.5);
-        scan("ladder-back");
+        int back = scan("ladder-back");
         var ground = server.computeOnServer(s -> crew.get(5).player().getUUID());
         client.runOnClient(mc -> mc.setCameraEntity(mc.level.getPlayerByUUID(ground)));
         shot("ground");
         client.runOnClient(mc -> mc.setCameraEntity(mc.player));
         client.waitTicks(20);
-        scan("approach");
-        server.runOnServer(s -> deadlines());
+        int approach = scan("approach");
+        check(inbound > 0 && street > 0 && back > 0 && approach > 0, "incoming at both rescues");
+        server.runOnServer(s -> {
+            var hanger = crew.get(4).player();
+            check(lit(4) && hanger.getHealth() < 20 && hanger.getLastHurtByMob() instanceof Zombie,
+                    "wounded hanger under light, last attacker a zombie");
+            deadlines();
+        });
 
     }
 
@@ -206,14 +215,18 @@ public final class LampCheck implements FabricClientGameTest {
         return FogSync.lit(sortie().level, sortie().beam(), player.getX(), player.getY()+1, player.getZ());
     }
 
-    private void scan(String name) {
+    private int scan(String name) {
         shot(name);
-        server.runOnServer(s -> {
+        return server.computeOnServer(s -> {
             var all = s.overworld().getEntitiesOfClass(Zombie.class, new AABB(new BlockPos(0,124,190)).inflate(34));
             var lit = all.stream().filter(z -> FogSync.lit(s.overworld(), sortie().beam(), z.getX(), z.getY()+1, z.getZ())).toList();
+            var target = crew.get(name.equals("corner") ? 5 : 4).player();
+            int incoming = (int) lit.stream().filter(z -> z.isAlive() && z.getTarget() == target
+                    && z.distanceToSqr(target.getX(), target.getY(), target.getZ()) <= 36).count();
             System.out.println("[lamp14] " + name + " hp=" + crew.get(4).player().getHealth() + "/" +
                     crew.get(5).player().getHealth() + " zombies=" + all.size() + " lit=" + lit.size()
-                    + " locations=" + lit.stream().map(z -> z.blockPosition().toShortString()).toList());
+                    + " incoming=" + incoming + " locations=" + lit.stream().map(z -> z.blockPosition().toShortString()).toList());
+            return incoming;
         });
     }
 
