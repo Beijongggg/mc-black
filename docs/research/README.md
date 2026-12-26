@@ -2,7 +2,7 @@
 
 2026-12-26 核对，目标为 **Minecraft Java 26.4.1 · Fabric**。按[开发规格 #7](https://github.com/Beijongggg/mc-black/issues/7)和[原讨论的五项决定](https://github.com/Beijongggg/mc-black/issues/1)整理。七人共用一机，四小时指开发预算。这里记录外部先例、素材及适用边界，未改变原定玩法。
 
-**接手开发**　[环境与已验证范围](environment.md) · [26 个模组及前置文件](mods.tsv) · [51 个第三方素材文件](assets.tsv)
+**接手开发**　[七个玩家视角与任务对照](players.md) · [环境与已验证范围](environment.md) · [26 个模组及前置文件](mods.tsv) · [51 个第三方素材文件](assets.tsv)
 
 ## 按原意查资料
 
