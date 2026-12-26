@@ -1,6 +1,8 @@
 # 黑雾逃生参考资料
 
-2026-12-26 核对，目标为 **Minecraft Java 26.4.1 · Fabric**。依照[原讨论的五项决定](https://github.com/Beijongggg/mc-black/issues/1)整理。七人共用一机，四小时指开发预算。这里记录外部先例、素材及适用边界，未改变原定玩法。
+2026-12-26 核对，目标为 **Minecraft Java 26.4.1 · Fabric**。按[开发规格 #7](https://github.com/Beijongggg/mc-black/issues/7)和[原讨论的五项决定](https://github.com/Beijongggg/mc-black/issues/1)整理。七人共用一机，四小时指开发预算。这里记录外部先例、素材及适用边界，未改变原定玩法。
+
+**接手开发**　[环境与已验证范围](environment.md) · [26 个模组及前置文件](mods.tsv) · [51 个第三方素材文件](assets.tsv)
 
 ## 按原意查资料
 
@@ -35,9 +37,6 @@
 - **放珠后碎岩升空的竖环**可对照 [Space / Portal](https://www.planetminecraft.com/project/space-portal-6917611/) 的圆环、紫色门心、浮岩和周边地形。[Stargate – vertical](https://www.planetminecraft.com/project/stargate---vertical/) 可看直立内圈分段。[250×250 末地门](https://www.planetminecraft.com/project/250x250-massive-end-portal-floating-end-island-amp-ender-dragon/) 可比对岛、龙与门框的相对大小。
 - [ParticleGenerator](https://modrinth.com/mod/particlegenerator) 侧重固定地点粒子，[Cascade](https://modrinth.com/mod/cascademc) 是需要开发接入的效果库。[Immersive Portals Continued](https://modrinth.com/mod/ipc) 的透视效果不能证明七人和机载方块可整体通过。对应版本与 Better Clouds 的声明冲突见[黑雾资料](fog.md)。
 
-## 本机环境与核对范围
+## 检索与核对范围
 
-- 本机 WSL 已装 Temurin 25.0.5.1+2，系统默认 Java 未改。[Fabric 官方示例](https://github.com/FabricMC/fabric-example-mod/tree/3801e90f105ab4b2edecf432240e5fc2c2d5a5fd) 独立放在 `~/.local/share/mc-black/fabric-26.4.1/`。Minecraft 26.4.1、Loader 0.20.1、[Fabric API 0.170.1+26.4.1](https://api.modrinth.com/v2/version/PBs6hru1)、Loom 1.20.2、Gradle 9.9.4。复查构建可用 `~/.local/share/mc-black/check --offline clean build`。
-- 示例离线重编通过，软件渲染客户端到过主菜单。使用已有的 Loom 共享资源缓存，补齐了本次核对的语言、画面和普通音效文件，跳过完整资源下载。没有验证账号服务、完整音频、实机帧率或游戏内玩法。独立服务端停在 EULA 提示，未代为同意。记录在 `~/.local/share/mc-black/evidence/`。
-- 原有 Windows Blockbench、WSL Blender 和 FFmpeg 可供使用。第三方素材在 `~/.local/share/mc-black/kit/`，原始压缩模型与已转换的 GLB 分目录保留。Freesound 的本地 MP3 为试听件。
-- 仅 Modrinth 一轮就以目标版本和 Fabric 过滤了 37 个关键词，每词最多取前 25 项，共返回 350 个不同项目。该数字是检索范围。专题另查 CurseForge、源码、作者站和建筑库。按主题筛出的 [26 个本地 JAR](mods.tsv) 含前置，位于 `~/.local/share/mc-black/candidates-26.4.1/`。19 个对照 Modrinth SHA-512，另 7 个来自 CurseForge，统一记录本地 SHA-256。核对了压缩包、清单及内嵌依赖，各组加上 00 基础组后没有缺失的必需模组 ID。未将候选装进游戏，未验证版本组合或七人联机。
+Modrinth 按目标版本和 Fabric 过滤了 37 个关键词，每词最多取前 25 项，共返回 350 个不同项目。专题另查 CurseForge、源码、作者站和建筑库。按主题筛出的 [26 个本地 JAR](mods.tsv) 含前置，位于 `~/.local/share/mc-black/candidates-26.4.1/`。19 个对照 Modrinth SHA-512，另 7 个来自 CurseForge，统一记录本地 SHA-256。核对了压缩包、清单及内嵌依赖，各组加上 00 基础组后没有缺失的必需模组 ID。未将候选装进游戏，未验证版本组合或七人联机。
