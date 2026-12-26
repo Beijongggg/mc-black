@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -25,6 +26,7 @@ public final class Sortie implements Flight.Airspace {
     final Pursuit pursuit = new Pursuit();
     final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     private final Assembly assembly = new Assembly();
+    final Map<BlockPos, SimpleContainer> cargo = assembly.cargo;
     private final Set<UUID> welcomed = new HashSet<>();
     private final Map<BlockPos, FlightPiece> projections = new HashMap<>();
     private final Map<UUID, FlightPiece> seats = new HashMap<>();

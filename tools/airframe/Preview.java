@@ -45,6 +45,8 @@ public final class Preview {
             case "yellow_concrete" -> 0xffb624;
             case "sea_lantern" -> 0xd8fff8;
             case "iron_block" -> 0xabb8c4;
+            case "barrel" -> 0x916135;
+            case "crafting_table" -> 0xd58b48;
             case "lodestone" -> 0x78696f;
             default -> throw new IllegalArgumentException(block);
         };

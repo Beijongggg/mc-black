@@ -3,6 +3,8 @@ package dev.beijong.mcblack;
 import java.util.Set;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -36,7 +38,9 @@ final class Helipad {
         for (var part : Airframe.parts()) {
             BlockPos pos = DECK.offset(part.x(), part.y(), part.z());
             Block block = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(part.block()));
-            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
+            var state = block.defaultBlockState();
+            if (state.is(Blocks.BARREL)) state = state.setValue(BarrelBlock.FACING, Direction.SOUTH);
+            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
             placed.add(pos);
         }
         BlockPos stash = DECK.offset(10, -1, 8);
