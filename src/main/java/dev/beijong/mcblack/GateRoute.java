@@ -37,7 +37,7 @@ enum GateRoute {
         double cx = center.getX() + .5, cy = center.getY() + .5;
         var p = flight.position();
         if (Math.abs(p.x() - cx) > 17.5 || Math.abs(p.y() - cy) > 14.5) return false;
-        var hull = new Clearance(p, flight.yaw(), blocks).bounds;
+        var hull = new Clearance(p, flight.rotation(), blocks).bounds;
         double x = Math.max(cx - hull.minX, hull.maxX - cx);
         double y = Math.max(cy - hull.minY, hull.maxY - cy);
         boolean fits = this == NETHER ? x <= 17.5 && y <= 14.5 : Math.hypot(x, y) < 16.25;
