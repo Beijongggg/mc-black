@@ -51,7 +51,7 @@ final class Recovery {
         var entry = dimension == Level.END ? GateRoute.END.exit : dimension == Level.NETHER
                 ? GateRoute.NETHER.exit : new Flight.Point(.5, Helipad.DECK.getY(), .5);
         var supply = nextSupply();
-        flight.recover(entry, supply);
+        flight.recover(entry, supply, sortie);
         for (var player : team) {
             sortie.rejoin(player);
             player.sendSystemMessage(Component.literal("§c全队失守，储备已清空。§r回到入口，补给方向 "

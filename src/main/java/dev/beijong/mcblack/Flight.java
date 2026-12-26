@@ -86,12 +86,13 @@ public final class Flight {
     }
 
     /** Pay for spin-up, level cruise, approach and two seconds of braking. */
-    public void recover(Point entry, BlockPos supply) {
+    public void recover(Point entry, BlockPos supply, Airspace sky) {
         position = entry;
         yaw = roll = pitch = 0;
         double distance = Math.hypot(supply.getX() + .5 - entry.x, supply.getZ() + .5 - entry.z);
         double descent = Math.abs(supply.getY() + 2 - entry.y);
         restart(5 + (int) Math.ceil(distance / 13 + descent / 5));
+        if (!sky.supported(entry)) spool = SPOOL_TICKS;
     }
 
     public boolean stranded(boolean inFog, boolean usableFuel) {
