@@ -37,4 +37,17 @@ class BlackTideTest {
         assertTrue(side.lit(wall, 0, 3, 2));
         assertFalse(side.lit(wall, 0, 1, 4));
     }
+
+    @Test void fogClosesFromTheEdgesInFortyTicksWithoutLightingTheOldStreet() {
+        var field = new FogField();
+        BlackTide.Scene air = (source,x,y,z) -> null;
+        field.receive(new BlackTide(0, 50, 12), new BlackTide.Beam(0, 16, 0, 0, -1, 0));
+        assertTrue(field.opening(air, 3, 1, 0) > .95);
+        field.receive(new BlackTide(20, 52, 13), new BlackTide.Beam(0, 16, 0, 0, -1, 1));
+        assertTrue(field.opening(air, 3, 1, 0) < .05);
+        assertTrue(field.opening(air, 0, 1, 0) > .95);
+        assertTrue(field.opening(air, 0, 1, 15) > .95);
+        field.receive(new BlackTide(40, 54, 14), null);
+        assertEquals(0, field.opening(air, 0, 1, 0));
+    }
 }
