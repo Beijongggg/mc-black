@@ -2,7 +2,42 @@
 
 [打开离线预演](../../tools/gates/index.html)　·　[美术验收项](https://github.com/Beijongggg/mc-black/issues/20)　·　[七人航线](https://github.com/Beijongggg/mc-black/issues/7)
 
-## 看预演
+## 本轮实机对照
+
+打开本机 `~/.local/share/mc-black/evidence/gate20/world/index.html`。左右拖动，对比同机位的初版和新版。点「对照上版」可以换成中间版。第 8 组单独看新版最后一珠落位前后。截图来自 Minecraft Java 26.4.1 游戏客户端，三版共用试拍地形、视角和目标刻，粒子相位与实际取帧会略有偏差。
+
+| 时刻 | 复看重点 |
+| --- | --- |
+| 地狱门 032 → 105 → 156 | 岩脊挡住左门柱，红光越过山头。下端先分流，熔岩暗壳与亮芯向两岸退去，雾从谷底卷向下门槛。门洞中央留给飞行。 |
+| 末地门 110 → 148 → 196 | 两珠时保留红天。末珠后海面转暗，远岸玄武岩和碎砾升起，横光扫过，近侧光弧和门内深处的星云分离。 |
+| 放珠台 036 → 060 → 092 → 220 | 三个座从黑色依次亮起，金边外沿和落脚位保持可见。 |
+| 斜向接近 238、远海 260 | 检查环边与远处星云的错动，以及从远处看两岸的碎砾。较大的展示实体仍会受游戏跟踪距离限制。 |
+
+### 模拟验收与边界
+
+- 在集成提交 `ef829b9` 的独立副本中替换为 `d63fb3b` 的 GateVista，Gradle build 和 73 项测试通过，含飞行、人数、地狱门 6 人拦停和 7 人放行、旋翼空间、过门惯性。独立演示包 8 项测试通过。五分钟悬停是自动化时间输入，覆盖开门相邻两刻雾团的连续性。
+- 独立演示用脚本给门输入机距和珠数，分别在两门核对中央 25×19×25 格为空气、黑曜石边框和三盏珠座灯。末珠时传入模拟机距 180 格，近门玩家仍能看到变化。接收范围为 160 格。地形是专用试拍峡谷，环境明暗由局部世界渲染实现。软件渲染有服务器落后告警，未测目标硬件帧率。
+- 七席同场单列。飞行版本 `e1b4d7a`，1 个游戏客户端驾驶，6 名脚本玩家通过内存连接在同服参与。世界目录下 `flight/seven` 对应 `c27cadf` 的门体源码，预装三珠，在同一维度直飞过两门，七人均越过第二门。日志中 main 记录的是当时 HEAD，源码已按散列核对。机身拆一块、外搭一块橡木板后组装。星幕看 0007，0008 时已穿过。
+- `flight/rescue-stars` 用 `f346151` 复核星场与接应。旧机鼻在 Y=165.05 遮住队员下半身，下降 6.5 格后，0007 至 0009 里能同时看到放珠者、珠座和「还差1人 6/7」。先让同一名队员离机并移到平台，脚本输入两珠和第三珠。接回时临时搭落脚台并移回该队员，落地后用 `/black board` 回到 7/7。之后的久悬修正、熔岩和远岸碎砾只复跑定点镜头与测试。
+- 当前实拍未覆盖真实绳梯接回、两次整机跨维后的外搭平台与出口净空。末地塔和龙只在第一版连续预演中核对。#10、#16、#21 按实际集成场景另记。未测七名真人独立联机。
+
+### 接入和复现
+
+正式模组在 `fabric.mod.json` 的 `entrypoints.main` 追加 `dev.beijong.mcblack.GateSync`，在 `entrypoints.client` 追加 `dev.beijong.mcblack.GateClient`。集成分支 `ef829b9` 已有这两项。沿 +Z 进场，过门后清理效果。建议为末地门两侧和后方留出可见岸线，熔岩面相对门心 Y 约 −25。门体不会替玩法挖掘整片山谷。
+
+把两批同机位原图按组放在不同目录，用 Python 3.8 以上生成只读原图的离线对照页。可选参数 `--previous` 接受中间版截图目录。
+
+```sh
+python3 tools/gates/compare/build.py "$out" --v1 "$before" --v2 "$after"
+```
+
+### 视觉参考
+
+- [体素远近景](https://modrinth.com/mod/crackers-wither-storm-mod/gallery)用于比对山体与远处事件的比例。[ILM 访谈](https://www.awn.com/vfxworld/ilm-its-void-alligators-loki-vfx)用于研究雾团翻卷与方向。
+- [USGS 熔岩湖入口](https://www.usgs.gov/media/videos/kilauea-volcano-halemaumau-lava-lake-inlet-april-13-2021)及[随流移动的碎壳](https://www.usgs.gov/media/videos/kilauea-volcano-lava-boats-fissure-8-channel)启发了熔岩的流速差和冷却暗面。
+- [NASA 黑洞可视化](https://science.nasa.gov/svs/nasa-black-hole-visualization-takes-viewers-beyond-the-brink/)用于研究近环和远星的层次。[Riot 视觉层级说明](https://www.leagueoflegends.com/en-us/news/dev/clarity-in-league/)及[特效分层讨论](https://realtimevfx.com/t/wip-portal-effect/12028)用于收短横光，保留接应视线。场景由代码生成，未导入参考素材。
+
+## 第一版连续预演
 
 用支持 WebGL 2 的浏览器打开本地 HTML，可暂停、拖时间轴、切换两条航线。两段都保留红白机体和机外木平台。预演里的飞行、队员、放珠、人数、切换世界和龙由脚本表现。方块门框和珠位从游戏源码导出。
 
@@ -13,19 +48,19 @@
 
 ## 进游戏复查
 
-使用 JDK 25 和 jq。独立演示包使用与玩法包相同的 mcblack 标识，**二者不能同时安装**。只在开启命令的全新单人超平坦存档使用。演示会永久写入方块，包括熔岩池。测试地狱门中心为 (0,176,0)，末地门为 (100,176,0)。
+使用 JDK 25 和 jq。独立演示包使用与玩法包相同的 mcblack 标识，**二者不能同时安装**。只在开启命令的全新单人超平坦存档使用。演示会永久写入方块，包括熔岩池。测试地狱门中心为 (0,176,0)，末地门为 (320,176,0)。
 
 1. 在仓库根执行 `GATE_BUILD_REF=eb2154f tools/gates/build-demo.sh --offline`，从打印的临时目录取 `build/libs/mcblack-1.0.0.jar`。引用 #8 的构建配置，已合入构建配置的分支可省略环境变量。初次下载依赖去掉离线选项。
 2. Minecraft Java 26.4.1、Fabric Loader 0.20.1、Fabric API。输入 `/gamemode spectator`，分别执行 `/gate20 nether`、`/gate20 end`。每条命令重置演示进度并切换视点。机距与珠数自动推进。
 3. 有图形环境时可执行 `GATE_BUILD_REF=eb2154f tools/gates/build-demo.sh capture`。资源齐全可追加 `--offline -x downloadAssets`。截图保存在临时目录的 `run/gate-capture/`。
 
-## 已核对的范围
+## 第一版实拍范围
 
 - #8 的 e1b4d7a 工程副本加上两门，Gradle clean build 通过，17/17 测试通过，含机身、装配、驾驶、人数仪表和 3 项门体测试。
 - 隔离的 26.4.1 游戏客户端用旁观视角拍摄 14 帧。地狱门核对黑曜石及熔岩退开，末地门核对空座、逐颗点亮、两珠未开、末珠后碎岩与星幕。最后一珠时模拟机距 128 格，门边留人。两门各自中心 25×19×25 格均为空气。
 - 以上使用测试裂谷和有限熔岩池，局部暗化靠灯块和透明展示实体，不改世界时间。软件渲染出现服务器落后警告，不能据此评定正常硬件帧率。七人真人验收另记。
 
-## 七席同维度试飞
+## 第一版七席同维度试飞
 
 本机证据在 `~/.local/share/mc-black/evidence/gate20/`。flight 下保存日志、驾驶视角和相对于 7677b5f 的测试补丁。第一轮临时脚本误删五人降落步骤，观察到空中拒绝地面登机，随后七席断言无效，保留在 invalid-fixture.log。
 
@@ -49,6 +84,11 @@ java -cp "$out" GateExport | python3 tools/gates/pack.py > tools/gates/frame-dat
 
 ## Standards
 
+续作两次复核均无硬性违规。最初三项建议已处理，停播消息、观察距离和演示门心各自共用单一来源。补审三项也已处理，收窄暗壳测试含义、多门沿 +Z 从远向近绘制、分开记录模拟机距与实际收包范围。
+
+### 第一版
+
+
 未发现违反仓库硬性规范的改动。四条可维护性意见均已在 503ca89 处理。
 
 - GateScene、GateShow 和 cinema.js 重复保存珠座坐标，容易让交互与画面错位。现在共用 SOCKETS，预演由 GateExport 导出。
@@ -57,6 +97,11 @@ java -cp "$out" GateExport | python3 tools/gates/pack.py > tools/gates/frame-dat
 - 原 ring 方法实际负责生成悬岩。现名 floatingRocks。
 
 ## Spec
+
+续作初审三项。已核对集成清单双端入口、山脊遮挡与驾驶席接应视线、模拟机距 180 格的末珠触发。补审两项。久悬后开门时错误地将全部等待时间乘以新速度，导致黑雾骤跳，现将开门引入的位移限制在固定范围。航道测试也补查了暗壳退出。
+
+### 第一版
+
 
 - “最后一颗落位才触发”曾受飞机超出 100 格的限制。已修正，128 格的实拍已复验。
 - “环境由红转暗”原先只改环灯。已加入门后及熔岩上方的局部明暗变化，并比对末珠前后画面。
