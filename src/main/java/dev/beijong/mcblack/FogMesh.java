@@ -110,30 +110,24 @@ public final class FogMesh {
                 + (center.y()-lamp.y())*dy + (center.z()-lamp.z())*dz);
         double spread = BlackTide.Beam.radius(projection) / projection;
         double[] rings = {0, .21, .42, .6, .75, .84, .9, .95, .98, 1.02};
-        var previous = new Vertex[rings.length];
+        var previous = new Ray[rings.length];
         Vertex end = null;
         for (int i = 0; i <= 40; i++) {
             double angle = i * Math.PI / 20;
             double a = Math.cos(angle) * spread, b = Math.sin(angle) * spread;
             double rx = ux*a + dy*uz*b, ry = (dz*ux-dx*uz)*b, rz = uz*a - dy*ux*b;
-            var row = new Vertex[rings.length];
+            var row = new Ray[rings.length];
             for (int j = 0; j < rings.length; j++) {
                 double r = rings[j];
                 double x = lamp.x() + (dx + rx*r)*range;
                 double y = lamp.y() + (dy + ry*r)*range;
                 double z = lamp.z() + (dz + rz*r)*range;
-                var hit = scene.trace(lamp, x, y, z);
-                if (hit != null) {
-                    x = hit.x(); y = hit.y(); z = hit.z();
-                    double radial = lamp.radial(x, y, z);
-                    double rim = clamp(1 - Math.abs(radial - .94)*20);
-                    double glow = .44 - .26*radial + .49*rim;
-                    row[j] = pull(lamp, x, y, z, tint(rim > 0 ? 0xffebae : 0xffcf77,
-                            clamp((1 - radial)*25) * glow));
-                    if (i > 0 && j > 0) patch(previous[j-1], previous[j], row[j], row[j-1]);
-                }
+                var ray = row[j] = project(lamp, x, y, z);
+                if (i > 0 && j > 0) patch(lamp, previous[j-1], previous[j], ray, row[j-1], 3);
                 if (j == rings.length - 1) {
-                    var stop = pull(lamp, x, y, z, tint(0xffe7a6, .042));
+                    int shaft = tint(0xffe7a6, .042);
+                    var v = ray.spot();
+                    var stop = v == null ? pull(lamp, x, y, z, shaft) : new Vertex(v.x(),v.y(),v.z(),shaft);
                     if (end != null) {
                         var source = new Vertex(lamp.x(), lamp.y(), lamp.z(), tint(0xffedb3, .105));
                         face(source, end, stop, source);
@@ -150,13 +144,43 @@ public final class FogMesh {
         return new Vertex(x + (lamp.x()-x)*.0015, y + (lamp.y()-y)*.0015, z + (lamp.z()-z)*.0015, color);
     }
 
-    private void patch(Vertex a, Vertex b, Vertex c, Vertex d) {
-        if (a == null || b == null || c == null || d == null) return;
-        // Never span a gap between the roof, road or the far side of a wall.
-        if (coplanar(a.x(), b.x(), c.x(), d.x()) || coplanar(a.y(), b.y(), c.y(), d.y())
-                || coplanar(a.z(), b.z(), c.z(), d.z())) {
+    // Keep the original ray endpoints. Interpolating the visible hits instead would
+    // slide across a wall and can put part of the spot on its shadowed side.
+    private record Ray(double x, double y, double z, Vertex spot) {}
+
+    private Ray project(BlackTide.Beam lamp, double x, double y, double z) {
+        var hit = scene.trace(lamp,x,y,z);
+        if (hit == null) return new Ray(x,y,z,null);
+        double radial = lamp.radial(hit.x(), hit.y(), hit.z());
+        double rim = clamp(1 - Math.abs(radial - .94)*20);
+        double glow = .44 - .26*radial + .49*rim;
+        int color = tint(rim > 0 ? 0xffebae : 0xffcf77, clamp((1 - radial)*25) * glow);
+        return new Ray(x,y,z,pull(lamp,hit.x(),hit.y(),hit.z(),color));
+    }
+
+    private Ray between(BlackTide.Beam lamp, Ray a, Ray b) {
+        return project(lamp, (a.x()+b.x())*.5, (a.y()+b.y())*.5, (a.z()+b.z())*.5);
+    }
+
+    private void patch(BlackTide.Beam lamp, Ray p, Ray q, Ray r, Ray s, int depth) {
+        Vertex a = p.spot(), b = q.spot(), c = r.spot(), d = s.spot();
+        if (a == null && b == null && c == null && d == null) return;
+        if (a != null && b != null && c != null && d != null
+                && (coplanar(a.x(), b.x(), c.x(), d.x()) || coplanar(a.y(), b.y(), c.y(), d.y())
+                || coplanar(a.z(), b.z(), c.z(), d.z()))) {
             face(a,b,c,d);
+            return;
         }
+        // Only refine a cell where the beam straddles a silhouette. Never connect
+        // two different faces, even at the finest level.
+        if (depth == 0) return;
+        Ray pq = between(lamp,p,q), qr = between(lamp,q,r);
+        Ray rs = between(lamp,r,s), sp = between(lamp,s,p);
+        Ray mid = between(lamp,pq,rs);
+        patch(lamp,p,pq,mid,sp,depth-1);
+        patch(lamp,pq,q,qr,mid,depth-1);
+        patch(lamp,mid,qr,r,rs,depth-1);
+        patch(lamp,sp,mid,rs,s,depth-1);
     }
 
     private static boolean coplanar(double a, double b, double c, double d) {
