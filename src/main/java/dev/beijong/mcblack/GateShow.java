@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /** Server-side scenery for a reserved approach. Never teleports a passenger or draws over the HUD. */
@@ -70,8 +71,9 @@ public final class GateShow implements AutoCloseable {
     }
 
     public BlockPos socket(int index) {
-        if (scene != GateScene.END || index < 0 || index >= 3) throw new IllegalArgumentException("Invalid socket");
-        return center.offset((index - 1) * 3, -15, -3);
+        if (scene != GateScene.END) throw new IllegalStateException("The Nether gate has no sockets");
+        var cell = GateScene.SOCKETS.get(index);
+        return center.offset(cell.x(), cell.y(), cell.z());
     }
 
     private void darken() {
@@ -80,7 +82,9 @@ public final class GateShow implements AutoCloseable {
 
     /** Call once per server tick, including while the pilot waits for the last player. */
     public void tick(double distance, int pearls) {
-        if (distance > 100 || !level.isLoaded(center)) {
+        boolean unattended = distance > 100 && (scene == GateScene.NETHER || level.players().stream()
+                .noneMatch(player -> center.closerToCenterThan(player.position(), 100)));
+        if (unattended || !level.isLoaded(center)) {
             close();
             return;
         }
@@ -89,15 +93,18 @@ public final class GateShow implements AutoCloseable {
         opening.tick(distance, pearls);
         double p = opening.progress();
         for (int i = lit; i < opening.litSockets(); i++) put(socket(i), Blocks.SEA_LANTERN);
-        if (scene == GateScene.END && before < .25 && p >= .25) darken();
+        boolean eclipse = scene == GateScene.END && before < .25 && p >= .25;
+        if (eclipse) {
+            darken();
+            close(); // Rebuild the local red light as a shadow, preserving the rocks' current progress.
+        }
         if (props.isEmpty()) {
             if (scene == GateScene.NETHER) lavaCurtains();
             else {
-                ring();
+                horizon(p >= .25);
+                floatingRocks();
                 if (p >= .25) nightSky();
             }
-        } else if (scene == GateScene.END && before < .25 && p >= .25) {
-            nightSky();
         }
         age++;
         for (var prop : props) prop.update(p, age);
@@ -117,9 +124,9 @@ public final class GateShow implements AutoCloseable {
                 double x = side * (3 + 2.5 * i);
                 int height = 22 + (i * 7 + side + 1) % 13;
                 double shift = (16 + .5 * i) * side;
-                add(Blocks.MAGMA_BLOCK, 2.55f, height, 1, x, 14 - height / 2., 1, shift, -12, false);
-                add(Blocks.SHROOMLIGHT, 1.4f, height - 2, .5f, x, 15 - height / 2., .2, shift, -12, false);
-                add(Blocks.STAINED_GLASS.orange(), 2, height, .3f, x, 14 - height / 2., -.4, shift, -12, false);
+                add(Blocks.CONCRETE.red(), 2.55f, height, 1, x, 14 - height / 2., 1, shift, -12, false);
+                add(Blocks.CONCRETE.orange(), 2.2f, height - 1, .5f, x, 14 - height / 2., .2, shift, -12, false);
+                add(Blocks.SHROOMLIGHT, .7f, height - 6, .3f, x, 13 - height / 2., -.4, shift, -12, false);
             }
         }
     }
@@ -145,7 +152,16 @@ public final class GateShow implements AutoCloseable {
         }
     }
 
-    private void ring() {
+    // Colour the far shore and the reflection beneath the platform, never the pilot's HUD or the player.
+    private void horizon(boolean dark) {
+        Block filter = dark ? Blocks.TINTED_GLASS : Blocks.STAINED_GLASS.red();
+        for (int i = 0; i < 2; i++) {
+            add(filter, 142, 100, .1f, 0, 12, 24 + i, 0, 0, false);
+            add(filter, 94, .1f, 56, 0, -24.8 + .15 * i, 6, 0, 0, false);
+        }
+    }
+
+    private void floatingRocks() {
         for (int i = 0; i < 16; i++) {
             double side = i % 2 == 0 ? 1 : -1;
             float size = 1 + i % 3 * .6f;
@@ -157,8 +173,9 @@ public final class GateShow implements AutoCloseable {
     // A dark disc just behind the frame keeps the stars readable against the Nether's lava.
     private void nightSky() {
         for (int row = -8; row <= 8; row++) {
-            float width = (float) (2 * Math.sqrt(17.5 * 17.5 - 4 * row * row));
-            add(Blocks.OBSIDIAN, width, 2, .2f, 0, row * 2, 1.25, 0, 0, false);
+            double inner = Math.max(0, Math.abs(row * 2) - 1);
+            float width = (float) (2 * Math.sqrt(18 * 18 - inner * inner));
+            add(Blocks.CONCRETE.black(), width, 2.02f, .2f, 0, row * 2, 1.25, 0, 0, false);
         }
     }
 
@@ -174,9 +191,8 @@ public final class GateShow implements AutoCloseable {
 
     private void add(Block block, float width, float height, float depth, double x, double y, double z,
                      double dx, double dy, boolean beacon) {
-        var prop = new Prop(level, block, new Vector3f(width, height, depth),
-                center.getX() + .5 + x - width / 2, center.getY() + .5 + y - height / 2,
-                center.getZ() + .5 + z - depth / 2, dx, dy, beacon);
+        var corner = Vec3.atCenterOf(center).add(x - width / 2, y - height / 2, z - depth / 2);
+        var prop = new Prop(level, block, new Vector3f(width, height, depth), corner, new Vec3(dx, dy, 0), beacon);
         prop.update(opening.progress(), age);
         level.addFreshEntity(prop);
         props.add(prop);
@@ -190,16 +206,12 @@ public final class GateShow implements AutoCloseable {
 
     /** Transient, non-colliding models. Use the built-in display codecs without a mixin. */
     private static final class Prop extends Display.BlockDisplay {
-        private final double x, y, z, dx, dy;
+        private final Vec3 corner, motion;
 
-        Prop(ServerLevel level, Block block, Vector3f size, double x, double y, double z,
-             double dx, double dy, boolean beacon) {
+        Prop(ServerLevel level, Block block, Vector3f size, Vec3 corner, Vec3 motion, boolean beacon) {
             super(EntityTypes.BLOCK_DISPLAY, level);
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.dx = dx;
-            this.dy = dy;
+            this.corner = corner;
+            this.motion = motion;
             var data = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
             data.store(TAG_BLOCK_STATE, BlockState.CODEC, block.defaultBlockState());
             data.store(TAG_TRANSFORMATION, Transformation.CODEC, new Transformation(null, null, size, null));
@@ -215,9 +227,9 @@ public final class GateShow implements AutoCloseable {
         public boolean shouldBeSaved() { return false; }
 
         void update(double p, int age) {
-            double bob = dy > 0 ? p * .7 * Math.sin(.06 * age + x)
-                    : dy < 0 ? 1.35 * Math.sin(.135 * age + x) : 0;
-            setPos(x + p * dx, y + p * dy + bob, z);
+            double bob = motion.y > 0 ? p * .7 * Math.sin(.06 * age + corner.x)
+                    : motion.y < 0 ? 1.35 * Math.sin(.135 * age + corner.x) : 0;
+            setPos(corner.x + p * motion.x, corner.y + p * motion.y + bob, corner.z);
         }
     }
 }

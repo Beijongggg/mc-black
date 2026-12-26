@@ -1,0 +1,11 @@
+// Load only for the offline rehearsal. Nothing here ships in the mod.
+allprojects {
+    afterEvaluate {
+        sourceSets.test.java.srcDir 'tools/supply19'
+        tasks.register('supplyPreview', JavaExec) {
+            dependsOn testClasses
+            classpath = sourceSets.test.runtimeClasspath
+            mainClass = 'Rehearsal'
+        }
+    }
+}

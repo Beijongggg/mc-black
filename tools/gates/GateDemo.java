@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.Blocks;
 public final class GateDemo implements ModInitializer {
     private GateShow show;
     private int elapsed;
+    private boolean ring;
 
     @Override
     public void onInitialize() {
@@ -30,7 +31,8 @@ public final class GateDemo implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (show != null) {
                 elapsed++;
-                show.tick(elapsed < 80 ? 84 : 46, Math.min(3, elapsed / 40));
+                // The pilot may be far away when a player lights the third socket.
+                show.tick(elapsed < 80 ? 84 : !ring || elapsed < 118 ? 46 : 128, Math.min(3, elapsed / 40));
             }
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> stop());
@@ -46,6 +48,7 @@ public final class GateDemo implements ModInitializer {
         int x = nether ? 0 : 100;
         player.teleportTo(level, x + .5, nether ? 181 : 177, nether ? -48 : -46,
                 Set.of(), 0, nether ? 7 : 3, false);
+        ring = !nether;
         var origin = new BlockPos(x, 176, 0);
         if (!nether) lavaBasin(level, origin);
         show = nether ? GateShow.nether(level, origin) : GateShow.end(level, origin, 0);

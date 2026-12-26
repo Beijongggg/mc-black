@@ -2,6 +2,7 @@ package dev.beijong.mcblack;
 
 import net.minecraft.core.BlockPos;
 import java.util.HashSet;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -45,6 +46,24 @@ final class AirframeTest {
         assertEquals(Airframe.parts().size() + 3, joined.size());
     }
 
+    @Test void sevenCrewFitBeforeAndAfterTakingTheControls() {
+        Flight flight = new Flight();
+        for (int n = 0; n < 7; n++) assertTrue(flight.board(new UUID(0, n), Flight.Role.CABIN));
+        checkStandingRoom(flight);
+        assertTrue(flight.board(new UUID(0, 0), Flight.Role.PILOT));
+        assertTrue(flight.board(new UUID(0, 1), Flight.Role.COPILOT));
+        checkStandingRoom(flight);
+    }
+
+    private static void checkStandingRoom(Flight flight) {
+        assertEquals(7, new HashSet<>(flight.crew().values()).size(), "七人站位重叠");
+        for (var seat : flight.crew().values()) {
+            assertTrue(occupied(seat.x(), seat.y() - .05, seat.z()), "脚下无甲板 " + seat);
+            assertFalse(occupied(seat.x(), seat.y() + .1, seat.z()), "腿部穿入机身 " + seat);
+            assertFalse(occupied(seat.x(), seat.y() + 1.62, seat.z()), "视线埋入机身 " + seat);
+        }
+    }
+
     @Test void rotorStaysWithinGateClearance() {
         assertTrue(occupied(0, 1.5, -9.3), "尾梁不可辨");
         for (int side : new int[]{-1, 1}) {
@@ -68,6 +87,19 @@ final class AirframeTest {
             assertFalse(occupied(1, 1.62 + 0.32 * d, 2 + d), "驾驶席看不到门洞上沿");
             assertFalse(occupied(1 - .5 * d, 1.62 - .55 * d, 2 + d), "挡住右下方的停机坪");
             assertFalse(occupied(-2 - d, 1.62 - 2 * d, 2), "副驾侧下方");
+        }
+    }
+
+    @Test void copilotCanFollowTheSpotlightAsItSwingsTowardTheLadder() {
+        Flight flight = new Flight();
+        var id = new UUID(0, 1);
+        assertTrue(flight.board(id, Flight.Role.COPILOT));
+        var seat = flight.crew().get(id);
+        // 预演约 12.97 秒，光斑正从街沿向梯脚收近。取相对甲板的位置。
+        for (double t = 0; t < 1; t += .002) {
+            assertFalse(occupied(seat.x() * (1 - t) - 8.75 * t,
+                    (seat.y() + 1.62) * (1 - t) - 8.5 * t,
+                    seat.z() * (1 - t) + .85 * t), "副驾侧窗下沿遮住光斑中心");
         }
     }
 
