@@ -4,6 +4,9 @@ import dev.beijong.mcblack.Flight;
 import dev.beijong.mcblack.SupplySite;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +15,7 @@ import java.nio.file.Path;
 public final class Rehearsal {
     record Cell(int x, int y, int z) {}
     private static final Map<Cell, String> world = new LinkedHashMap<>();
+    private static final Set<String> materials = new TreeSet<>();
     private static final StringBuilder tape = new StringBuilder();
 
     private static void put(int x, int y, int z, String material) {
@@ -21,6 +25,7 @@ public final class Rehearsal {
     }
 
     private static void frame() {
+        materials.addAll(world.values());
         tape.append('[');
         world.forEach((c, m) -> tape.append('[').append(c.x).append(',').append(c.y).append(',')
                 .append(c.z).append(",'").append(m).append("'],"));
@@ -61,6 +66,9 @@ public final class Rehearsal {
             tape.append("],");
         }
         var html = Files.readString(Path.of("tools/supply19/index.html"));
+        var palette = Pattern.compile("(\\w+):'[0-9a-fA-F]{6}'").matcher(html);
+        while (palette.find()) materials.remove(palette.group(1));
+        if (!materials.isEmpty()) throw new IllegalStateException("Missing block colors: " + materials);
         var destination = Path.of("build/supply19/index.html");
         Files.createDirectories(destination.getParent());
         Files.writeString(destination, html.replace("<script src=\"data.js\"></script>",

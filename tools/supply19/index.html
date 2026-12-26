@@ -100,6 +100,7 @@ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfo
 gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
 const loc=name=>gl.getUniformLocation(program,name),vec=(name,v)=>gl.uniform3fv(loc(name),v),num=(name,v)=>gl.uniform1f(loc(name),v);
 const colors={
+ redstone_lamp:'6b3f27',coal_ore:'514f4d',iron_ore:'ae8b77',gravel:'877f80',
  gray_concrete:'555f66',white_concrete:'f1eee2',red_concrete:'ba382d',yellow_concrete:'f4bd34',orange_concrete:'ff731f',
  black_concrete:'252933',polished_blackstone_bricks:'393443',blackstone:'282433',gilded_blackstone:'a87732',polished_basalt:'403946',
  polished_andesite:'a7a7a4',polished_deepslate:'373839',deepslate:'48474a',cracked_deepslate_tiles:'464346',basalt:'534e54',
