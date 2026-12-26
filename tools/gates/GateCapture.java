@@ -28,12 +28,16 @@ public final class GateCapture implements FabricClientGameTest {
                 mc.options.fov().set(62);
                 mc.options.gamma().set(.85);
                 mc.options.particles().set(ParticleStatus.ALL);
-                mc.options.renderDistance().set(7);
+                mc.options.renderDistance().set(10);
+                mc.options.entityDistanceScaling().set(2.0);
             });
             command("time set 13100");
             command("gamemode spectator");
             begin("nether", "0.5 181 -48 0 7");
-            snapshot(20, "lit");
+            command("tp @s 25.5 161 -73 19 -12");
+            snapshot(32, "ridge");
+            command("tp @s 0.5 181 -48.0 0 7");
+            snapshot(47, "lit");
             command("tp @s 0.5 181 -65 0 10");
             snapshot(65, "rift");
             snapshot(105, "parting");
@@ -41,12 +45,13 @@ public final class GateCapture implements FabricClientGameTest {
             command("tp @s 7.5 179 -26 15 7");
             snapshot(176, "near");
             checkCorridor(0);
-            String front = "100.5 177 -46 0 7";
-            String deck = "100.5 161 -7.5 0 15";
+            String front = "320.5 177 -46 0 7";
+            String deck = "320.5 161 -7.5 0 15";
             begin("end", front);
-            snapshot(16, "locked");
+            command("tp @s " + front);
+            snapshot(23, "locked");
             command("tp @s " + deck);
-            snapshot(32, "empty");
+            snapshot(36, "empty");
             snapshot(60, "one");
             snapshot(92, "two");
             command("tp @s " + front);
@@ -55,9 +60,11 @@ public final class GateCapture implements FabricClientGameTest {
             snapshot(196, "open");
             command("tp @s " + deck);
             snapshot(220, "three");
-            checkCorridor(100);
-            command("tp @s 104.5 174 -23 10 -4");
+            checkCorridor(320);
+            command("tp @s 324.5 174 -23 10 -4");
             snapshot(238, "near");
+            command("tp @s 320.5 182 -78 0 6");
+            snapshot(260, "basin");
         }
     }
 
@@ -73,7 +80,7 @@ public final class GateCapture implements FabricClientGameTest {
     private void begin(String name, String camera) {
         gate = name;
         command("tp @s " + camera);
-        client.waitTicks(20);
+        client.waitTicks(35);
         client.runOnClient(mc -> {
             if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
         });
