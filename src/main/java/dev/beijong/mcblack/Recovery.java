@@ -100,17 +100,14 @@ final class Recovery {
 
     private BlockPos nextSupply() {
         var level = sortie.level;
-        if (level.dimension() == Level.END) return new BlockPos(0, 78, -90);
+        if (level.dimension() == Level.END) return EndStage.PAD;
         boolean nether = level.dimension() == Level.NETHER;
-        var stops = nether ? List.of(new BlockPos(0, 58, 145), new BlockPos(-3, 59, 300), new BlockPos(0, 58, 465))
-                : List.of(new YardQuake(false).center(), new YardQuake(true).center(), new BlockPos(-19, 154, 535));
+        var stops = Supplies.route(nether);
         for (var stop : stops) {
-            if (nether) sortie.gates.netherThrough(level, stop.getZ() + 12);
-            var chest = (nether ? stop.getZ() == 300 : stop.getZ() == 535)
-                    ? stop.offset(0, 1, 3) : stop.offset(-11, 1, 0);
-            if (level.getBlockEntity(chest) instanceof Container box && fuel(box)) return stop;
+            if (nether) sortie.gates.netherThrough(level, stop.farEdge());
+            if (level.getBlockEntity(stop.chest()) instanceof Container box && fuel(box)) return stop.ground();
         }
         // The yard still has mineable wood and ore even if all chests have been looted.
-        return stops.getFirst();
+        return stops.getFirst().ground();
     }
 }

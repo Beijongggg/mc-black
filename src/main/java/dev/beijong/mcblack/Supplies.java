@@ -8,7 +8,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 final class Supplies {
-    private record Stop(SupplySite.Kind kind, BlockPos ground) {}
+    record Stop(SupplySite.Kind kind, BlockPos ground) {
+        BlockPos chest() { return ground.offset(SupplySite.chest(kind)); }
+        int farEdge() { return ground.getZ() + 12; }
+    }
+
+    static List<Stop> route(boolean nether) { return nether ? NETHER : ROUTE; }
+
     private static final List<Stop> ROUTE = List.of(
             new Stop(SupplySite.Kind.YARD, new YardQuake(false).center()),
             new Stop(SupplySite.Kind.YARD, new YardQuake(true).center()),
@@ -22,7 +28,7 @@ final class Supplies {
     /** Build exactly when the trailing edge of a site is first clear of rock. */
     static void nether(ServerLevel level, int before, int through) {
         for (var stop : NETHER) {
-            int farEdge = stop.ground.getZ() + 12;
+            int farEdge = stop.farEdge();
             if (farEdge <= before || farEdge > through) continue;
             var pos = SupplySite.build(level, stop.kind, stop.ground);
             stock(level, pos);
