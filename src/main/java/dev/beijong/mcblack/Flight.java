@@ -33,6 +33,13 @@ public final class Flight {
     private Point position = new Point(0.5, 160, 0.5);
     private UUID pilot, copilot;
 
+    void relocate(Point exit) { position = exit; }
+
+    void holdAt(Point before) {
+        position = before;
+        vx = vz = 0;
+    }
+
     public Point position() { return position; }
     public UUID pilot() { return pilot; }
     public UUID copilot() { return copilot; }
