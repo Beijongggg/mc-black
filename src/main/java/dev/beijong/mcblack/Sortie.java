@@ -155,6 +155,15 @@ public final class Sortie implements Flight.Airspace {
             var player = player(id);
             if (player == null || !player.isAlive() || player.isSpectator()) remove(id);
         }
+        if (!flight.airborne()) {
+            for (var player : level.players()) {
+                if (player.isPassenger() || !nearby(player)) continue;
+                Input keys = player.getLastClientInput();
+                flight.enterDoor(player.getUUID(), new Flight.Point(player.getX(), player.getY(), player.getZ()),
+                        player.getYRot(), axis(keys.forward(), keys.backward()), axis(keys.left(), keys.right()),
+                        (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
+            }
+        }
         var pilot = player(flight.pilot());
         Input input = pilot == null ? Input.EMPTY : pilot.getLastClientInput();
         var controls = new Flight.Controls(axis(input.forward(), input.backward()), axis(input.left(), input.right()),

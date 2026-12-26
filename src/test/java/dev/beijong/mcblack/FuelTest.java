@@ -88,4 +88,23 @@ class FuelTest {
         run(60, up, false);
         assertTrue(flight.airborne());
     }
+
+    @Test void walkInFromEitherDoorOnlyWhenGroundedAndMovingInward() {
+        var left = new Flight.Point(3.1, 159, .5);
+        var right = new Flight.Point(-2.1, 159, .5);
+        var helper = UUID.randomUUID();
+        Flight.Deck deck = (x, y, z) -> y == -1 && Math.abs(x) <= 2;
+        assertFalse(flight.enterDoor(helper, left, -90, 1, 0, deck));
+        assertFalse(flight.enterDoor(helper, left, 90, 0, 0, deck));
+        assertFalse(flight.enterDoor(helper, new Flight.Point(3.1, 159, 3.5), 90, 1, 0, deck));
+        assertTrue(flight.enterDoor(helper, left, 90, 1, 0, deck));
+        assertEquals(2, flight.crew().get(helper).x());
+        flight.remove(helper);
+        assertTrue(flight.enterDoor(helper, right, 0, 0, 1, deck));
+        assertEquals(-2, flight.crew().get(helper).x());
+        flight.remove(helper);
+        flight.board(pilot, Flight.Role.PILOT);
+        run(60, up, false);
+        assertFalse(flight.enterDoor(helper, right, -90, 1, 0, deck));
+    }
 }

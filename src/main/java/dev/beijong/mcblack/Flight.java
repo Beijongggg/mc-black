@@ -152,6 +152,20 @@ public final class Flight {
         return !airborne() && Math.abs(delta.y) <= 2 && Math.hypot(delta.x, delta.z) <= 6;
     }
 
+    /** The physical apron is one block below deck. Only an inward step crosses the sill. */
+    public boolean enterDoor(UUID id, Point feet, double facing, double forward, double left, Deck deck) {
+        if (airborne() || crew.containsKey(id) || aboard() >= 7) return false;
+        Point local = local(feet.x, feet.y, feet.z);
+        double side = Math.signum(local.x), angle = Math.toRadians(facing - yaw);
+        if (Math.abs(Math.abs(local.x) - 2.5) > .45 || Math.abs(local.z) > 1.15
+                || local.y < -1.1 || local.y > .3
+                || side * (left * Math.cos(angle) - forward * Math.sin(angle)) >= -.25) return false;
+        var doorway = new Point(side * 2, 0, local.z);
+        if (!canStand(doorway, deck, true)) return false;
+        crew.put(id, doorway);
+        return true;
+    }
+
     public double yaw() { return yaw; }
 
     private static double wrap(double degrees) {
