@@ -1,0 +1,30 @@
+package dev.beijong.mcblack;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class BlackTideTest {
+    @Test void streetThenRoofDisappearAsTheRollingFrontReachesThem() {
+        var first = new BlackTide(0, -10, 70);
+        var street = new BlackTide(80, 5, 71);
+        var roof = new BlackTide(160, 20, 78);
+        assertTrue(first.height(0, 0) < 68);
+        assertTrue(street.height(0, 0) > 68);
+        assertTrue(street.height(0, 0) < 74);
+        assertTrue(roof.height(0, 0) > 74);
+        assertTrue(roof.height(0, 30) < 68, "there is still clear road ahead");
+        assertNotEquals(roof.height(4, 0), roof.height(-4, 0), .1, "avoid a flat lid");
+    }
+
+    @Test void downwardSearchlightCoversTheLadderButNotTheOtherStreet() {
+        var beam = new BlackTide.Beam(0, 16, 0, 0, -16, 0);
+        assertTrue(beam.contains(3, 1, 0));
+        assertFalse(beam.contains(6, 1, 0));
+        assertFalse(beam.contains(0, 17, 0));
+        assertFalse(beam.contains(0, -60, 0));
+        var turned = new BlackTide.Beam(0, 16, 0, 0, -15, 13);
+        assertTrue(turned.contains(0, 1, 13));
+        assertFalse(turned.contains(0, 1, 0));
+    }
+}
