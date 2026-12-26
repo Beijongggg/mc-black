@@ -3,6 +3,7 @@ package dev.beijong.mcblack;
 import dev.beijong.mcblack.Flight.Point;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** A single swaying line. The grab volume, climbers and rendered rungs sample this same line. */
@@ -31,7 +32,7 @@ final class RopeLadder {
         if (!deployed()) tickLine();
     }
 
-    java.util.Set<UUID> hangers() { return java.util.Set.copyOf(climbers.keySet()); }
+    Set<UUID> hangers() { return Set.copyOf(climbers.keySet()); }
     void release(UUID id) { climbers.remove(id); }
     boolean holding(UUID id) { return climbers.containsKey(id); }
 
@@ -75,7 +76,10 @@ final class RopeLadder {
         }
         if (along == length && direction < 0) climbers.remove(id);
         else climbers.put(id, along);
-        return at(along);
+        // Hang on the outside face, leaving room for the body and first-person view.
+        Point rung = at(along);
+        double yaw = Math.toRadians(flight.yaw());
+        return new Point(rung.x() - .38 * Math.cos(yaw), rung.y(), rung.z() - .38 * Math.sin(yaw));
     }
 
     void tick() {

@@ -63,12 +63,16 @@ public final class LadderCheck implements FabricClientGameTest {
                     level.setBlockAndUpdate(cache, Blocks.BARREL.defaultBlockState());
                     ((Container) level.getBlockEntity(cache)).setItem(0, new ItemStack(Items.DIAMOND, 3));
                     crew.getFirst().command(s, "ladder");
-                    level.getPlayerByUUID(id).teleportTo(-2.45, 160, .5);
-                    crew.getLast().player().teleportTo(-2.45, 160, .5);
+                    level.getPlayerByUUID(id).teleportTo(-11, 159, .1);
+                    crew.getLast().player().teleportTo(-1.93, 160, .24);
                 });
                 client.waitTicks(10);
-                client.getInput().lookAt(-90, -80);
+                client.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(true));
+                client.getInput().lookAt(-90, -26);
                 shot("ground");
+                server.runOnServer(s -> s.overworld().getPlayerByUUID(id).teleportTo(-2.95, 160, .15));
+                client.waitTicks(6);
+                client.getInput().lookAt(-90, -56);
                 client.getInput().holdKeyFor(o -> o.keyJump, 14);
                 client.waitTicks(4);
                 check(server.computeOnServer(s -> BlackEscape.current().climbing(id)) && aboard() == 5,
@@ -86,6 +90,7 @@ public final class LadderCheck implements FabricClientGameTest {
                 client.waitTicks(65);
                 server.runOnServer(s -> crew.getLast().verticalInput(false, false));
                 check(aboard() == 7, "seven aboard");
+                client.getInput().lookAt(-90, 0);
                 shot("seven");
                 client.getInput().holdKey(o -> o.keyShift);
                 client.getInput().holdKeyFor(o -> o.keyJump, 6);

@@ -47,6 +47,7 @@ class RopeLadderTest {
         var hanging = ladder.climb(a, 0);
         assertTrue(hanging.x() > grab.x() + 1);
         assertEquals(ladder.foot().y(), hanging.y(), .001);
+        assertTrue(ladder.foot().x() - hanging.x() >= .3, "keep the climber outside the rungs");
         assertEquals(5, flight.aboard());
         for (int i = 0; i < 45; i++) {
             fly(1, 0);
