@@ -30,7 +30,7 @@ public final class EndCheck implements FabricClientGameTest {
     private volatile String hud = "";
     private Map<BlockPos, BlockState> built;
     private static final BlockPos BARREL = new BlockPos(-1, 0, -3);
-    private static final BlockPos PLANK = new BlockPos(-3, -1, -2);
+    private static final BlockPos PLANK = new BlockPos(-5, -1, -1);
 
     @Override public void runTest(ClientGameTestContext context) {
         client = context;
@@ -72,9 +72,11 @@ public final class EndCheck implements FabricClientGameTest {
             aircraft = BlackEscape.current();
             aircraft.player(id).setGameMode(GameType.SURVIVAL);
             var pilot = crew.getFirst().player();
-            var pos = PLANK.above(160);
-            s.overworld().setBlock(pos, Blocks.OAK_PLANKS.defaultBlockState(), 2);
-            BlackEscape.placed(pilot, pos);
+            for (int x = -3; x >= -5; x--) {
+                var pos = new BlockPos(x, 159, -1);
+                s.overworld().setBlock(pos, Blocks.OAK_PLANKS.defaultBlockState(), 2);
+                BlackEscape.placed(pilot, pos);
+            }
             var barrel = (Container) s.overworld().getBlockEntity(BARREL.above(160));
             barrel.setItem(4, new ItemStack(Items.COAL, 11));
         });
@@ -265,6 +267,16 @@ public final class EndCheck implements FabricClientGameTest {
         check(hud.contains("整备台") && hud.contains("7/7"), hud);
         for (int i = 0; i < 40 && server.computeOnServer(s -> aircraft.level.getDragons().isEmpty()); i++)
             client.waitTicks(10);
+        server.runOnServer(s -> {
+            var f = aircraft.flight;
+            Flight.Deck deck = (x, y, z) -> aircraft.blocks.containsKey(new BlockPos(x, y, z));
+            for (int i = 0; i < 5; i++) f.walk(id, -1, 0, f.yaw(), false, deck);
+            for (int i = 0; i < 15; i++) f.walk(id, 0, -1, f.yaw(), false, deck);
+            check(f.crew().get(id).x() < -4.5, "stand on the added platform after transit");
+        });
+        client.getInput().lookAt(0, 5);
+        client.waitTicks(15);
+        capture("island");
         server.runOnServer(s -> {
             var level = aircraft.level;
             check(level.getDragons().size() == 1, "live vanilla dragon on new world");
