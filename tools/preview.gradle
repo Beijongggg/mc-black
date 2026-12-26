@@ -1,0 +1,12 @@
+// Loaded only by the two offline renderers. Use Loom's own Minecraft and JOML versions.
+allprojects {
+    afterEvaluate {
+        sourceSets.test.java.srcDirs 'tools/airframe', 'tools/fog'
+        def runtime = sourceSets.test.runtimeClasspath
+        def target = layout.buildDirectory.file('preview-runtime.txt')
+        tasks.register('preparePreview') {
+            dependsOn testClasses
+            doLast { target.get().asFile.text = runtime.asPath }
+        }
+    }
+}

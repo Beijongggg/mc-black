@@ -151,18 +151,28 @@ final class Deck {
         return "已搭上 " + state.getBlock().getName().getString() + "。";
     }
 
+    boolean emergencyPlank(BlockPos pos) {
+        var state = sortie.blocks.get(pos);
+        return pos.getY() == -1 && !state.hasBlockEntity() && state.getBlock().asItem() != Items.AIR
+                && Fuel.burnTicks(sortie.level, pos, new ItemStack(state.getBlock())) > 0
+                && canDetach(sortie.blocks.keySet(), pos);
+    }
+
     String cut(ServerPlayer player) {
         var hit = target(player);
         if (hit == null) return "请对准要拆的机载方块。";
         var pos = hit.getBlockPos();
         var state = sortie.blocks.get(pos);
         var stack = player.getMainHandItem();
-        if (!(stack.is(ItemTags.AXES) || stack.is(ItemTags.PICKAXES))) return "请用斧或镐拆除。";
+        boolean emergency = stack.isEmpty() && sortie.flight.fuelHeat() == 0 && emergencyPlank(pos);
+        if (!emergency && !(stack.is(ItemTags.AXES) || stack.is(ItemTags.PICKAXES))) return "请用斧或镐拆除。";
         if (state.hasBlockEntity() || !canDetach(sortie.blocks.keySet(), pos)) return "请从平台末端拆，保留机舱、座位和木桶。";
         if (state.getDestroySpeed(sortie.level, player.blockPosition()) < 0 || state.getBlock().asItem() == Items.AIR)
             return "无法拆下这格。";
         sortie.detach(pos);
-        if (!player.isCreative()) {
+        if (emergency) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(state.getBlock()));
+        } else if (!player.isCreative()) {
             stack.hurtAndBreak(1, player, InteractionHand.MAIN_HAND);
             player.getInventory().placeItemBackInInventory(new ItemStack(state.getBlock()), Prediction.SERVER_ONLY);
         }

@@ -20,8 +20,21 @@ class BalanceTest {
         flight.remove(pilot);
     }
 
+    final RopeLadder ladder = new RopeLadder(flight, (x, y, z) -> parts.contains(new BlockPos(x, y, z)));
+
     void settle() {
-        for (int i = 0; i < 40; i++) flight.balance(parts, sky);
+        ladder.lower();
+        for (int i = 0; i < 100; i++) {
+            flight.balance(parts, sky);
+            ladder.tick();
+        }
+    }
+
+    double offset() {
+        double distance = Math.hypot(ladder.foot().x() - ladder.head().x(), ladder.foot().z() - ladder.head().z());
+        System.out.printf("aboard=%d cells=%d heightDifference=%.3f ladderOffset=%.3f%n",
+                flight.aboard(), parts.size(), flight.world(-2, 0, 0).y() - flight.world(2, 0, 0).y(), distance);
+        return distance;
     }
 
     @Test void fiveAtOneDoorLeanTheCabinAndTwoCrossingToTheOtherSideRestoreTrim() {
@@ -34,11 +47,14 @@ class BalanceTest {
         }
         settle();
         var lean = flight.world(-2, 0, 0).y() - flight.world(2, 0, 0).y();
+        double shifted = offset();
+        assertTrue(shifted > 1.5);
         assertTrue(lean > .25, "five on the left must lower that side");
         for (int i = 0; i < 2; i++)
             for (int j = 0; j < 85; j++) flight.walk(ids[i], 0, -1, 45, true, deck);
         settle();
         assertEquals(5, flight.aboard());
+        assertTrue(offset() < shifted * .6);
         assertTrue(Math.abs(flight.world(-2, 0, 0).y() - flight.world(2, 0, 0).y()) < lean / 2);
     }
 
@@ -66,8 +82,10 @@ class BalanceTest {
         settle();
         double y = flight.position().y();
         assertEquals(y, flight.world(2, 0, 0).y(), .001);
+        assertTrue(offset() < .05);
         for (int x = 3; x <= 6; x++) parts.add(new BlockPos(x, -1, 1));
         settle();
+        assertTrue(offset() > 1.5);
         assertTrue(flight.world(2, 0, 0).y() < y - .1);
         assertTrue(flight.world(-2, 0, 0).y() > y + .1);
         assertTrue(flight.world(0, 0, 3).y() < y);
@@ -79,5 +97,6 @@ class BalanceTest {
         parts.removeIf(p -> p.getX() > 2 && p.getY() == -1);
         settle();
         assertEquals(y, flight.world(2, 0, 0).y(), .001);
+        assertTrue(offset() < .05);
     }
 }

@@ -36,6 +36,22 @@ public final class Flight {
     private final Map<UUID, Point> crew = new LinkedHashMap<>();
     private Point position = new Point(0.5, 160, 0.5);
     private UUID pilot, copilot;
+    private boolean lampOn;
+
+    public boolean lampOn() { return lampOn; }
+
+    public BlackTide.Beam beam(double dx, double dy, double dz) {
+        if (!lampOn) return null;
+        var lens = world(-2.51, 1.5, 3);
+        return new BlackTide.Beam(lens.x, lens.y, lens.z, dx, dy, dz);
+    }
+
+    public boolean lamp(UUID id, boolean on) {
+        if (copilot == null || !copilot.equals(id) || on && heat == 0) return false;
+        lampOn = on;
+        crew.put(id, on ? new Point(BlackTide.Beam.LEAN_X, COPILOT_SEAT.y, COPILOT_SEAT.z) : COPILOT_SEAT);
+        return true;
+    }
 
     void relocate(Point exit) { position = exit; }
 
@@ -62,10 +78,24 @@ public final class Flight {
 
     /** After the whole crew has retreated to the landing pad. */
     public void restart(int seconds) {
+        if (lampOn) lamp(copilot, false);
         spool = coasting = 0;
         vx = vz = 0;
         heat = Math.clamp(seconds, 0, CAPACITY / SECOND) * SECOND;
         alarm = false;
+    }
+
+    /** Pay for spin-up, level cruise, approach and two seconds of braking. */
+    public void recover(Point entry, BlockPos supply) {
+        position = entry;
+        yaw = roll = pitch = 0;
+        double distance = Math.hypot(supply.getX() + .5 - entry.x, supply.getZ() + .5 - entry.z);
+        double descent = Math.abs(supply.getY() + 2 - entry.y);
+        restart(5 + (int) Math.ceil(distance / 13 + descent / 5));
+    }
+
+    public boolean stranded(boolean inFog, boolean usableFuel) {
+        return heat == 0 && inFog && !usableFuel;
     }
 
     public boolean refuel(int burnTicks) {
@@ -150,7 +180,10 @@ public final class Flight {
     public void remove(UUID id) {
         crew.remove(id);
         if (id.equals(pilot)) pilot = null;
-        if (id.equals(copilot)) copilot = null;
+        if (id.equals(copilot)) {
+            copilot = null;
+            lampOn = false;
+        }
     }
 
     public Point passenger(UUID id) {
@@ -252,7 +285,7 @@ public final class Flight {
     }
 
     public void tick(UUID id, Controls input, Airspace sky) {
-        tick(id, input, sky, false);
+        tick(id, input, sky, lampOn);
     }
 
     public void tick(UUID id, Controls input, Airspace sky, boolean lamp) {
@@ -260,6 +293,7 @@ public final class Flight {
         boolean idling = landed() && !(piloted && input.up && !input.down);
         boolean aboveReserve = heat > CAPACITY / 5;
         heat = Math.max(0, heat - (idling ? 1 : 4) * (lamp ? 13 : 10));
+        if (lampOn && heat == 0) lamp(copilot, false);
         alarm = aboveReserve && heat <= CAPACITY / 5;
         coasting = heat == 0 ? Math.min(60, coasting + 1) : 0;
         if (heat == 0) piloted = false;
