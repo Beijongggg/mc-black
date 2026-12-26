@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>悬空巨门 · 整机穿越预演</title>
+<style>
+  :root {color-scheme: dark; --signal: #ff895d}
+  * {box-sizing: border-box}
+  body {margin:auto; background:#101013; color:#f6f1e8; font:15px system-ui,sans-serif; max-width:min(96vw,145vh); padding:2vh 0}
+  header,footer,nav {display:flex; gap:12px; align-items:center}
+  header,footer {justify-content:space-between; flex-wrap:wrap; padding:12px 0}
+  h1 {font-size:18px; margin:0; font-weight:600; letter-spacing:.1em}
+  small,time {font:12px monospace; color:#b7b5c0; letter-spacing:.05em}
+  button {background:none; color:#d5d3da; font:inherit; border:1px solid #423f49; padding:7px 11px; cursor:pointer}
+  button:hover,button[aria-pressed=true] {color:var(--signal); border-color:currentColor}
+  section {position:relative}
+  canvas {width:100%; display:block; aspect-ratio:16/9; background:black}
+  output {position:absolute; left:3%; bottom:5%; padding:.5em 1em; background:#121016cf; border-left:3px solid var(--signal); font-weight:bold; letter-spacing:.1em}
+  input {accent-color:var(--signal); flex:1; min-width:80px}
+  @media (max-width:600px) {
+    body {font-size:13px}
+    header {justify-content:center}
+    h1 small {display:none}
+    output {position:static; display:block; padding:.65em; font-size:12px; letter-spacing:.03em}
+    footer small {width:100%; text-align:center}
+  }
+</style>
+<header>
+  <h1>整机穿越 <small> / 悬空巨门预演</small></h1>
+  <nav aria-label="切换航段">
+    <button id="first">01　地狱门</button><button id="second">02　末地门</button>
+  </nav>
+</header>
+<section>
+  <canvas id="screen" width="1280" height="720">需支持 WebGL 2 的浏览器。</canvas>
+  <output id="status"></output>
+</section>
+<footer>
+  <button id="play">暂停</button>
+  <input type="range" id="timeline" min="0" max="17" step=".01" value="0" aria-label="航段时间">
+  <time></time>
+  <small>场景预演 · 非实机录像</small>
+</footer>
+<script src="frame-data.js"></script>
+<script src="cinema.js"></script>
+</html>
