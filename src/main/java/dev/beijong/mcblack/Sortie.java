@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Sortie implements Flight.Airspace {
     ServerLevel level;
     final Flight flight = new Flight();
+    final Pursuit pursuit = new Pursuit();
     final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     private final Assembly assembly = new Assembly();
     private final Set<UUID> welcomed = new HashSet<>();
@@ -144,6 +145,7 @@ public final class Sortie implements Flight.Airspace {
     }
 
     void tick() {
+        pursuit.tick(this, null);
         if (blocks.isEmpty()) return;
         for (UUID id : List.copyOf(flight.crew().keySet())) {
             var player = player(id);
@@ -222,6 +224,7 @@ public final class Sortie implements Flight.Airspace {
     }
 
     void close() {
+        pursuit.reset();
         List.copyOf(seats.keySet()).forEach(this::remove);
         clearProjections();
     }
