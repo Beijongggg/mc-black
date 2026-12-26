@@ -514,6 +514,17 @@ public final class CampaignCheck implements FabricClientGameTest {
         client.waitTicks(25);
         stagePlacer(1);
         click(3, 1, 0);
+        // The corridor and outpost should be ready while the crew is still using the ring.
+        var chest = EndStage.PAD.offset(-11, 1, 0);
+        client.waitTicks(75);
+        server.runOnServer(s -> {
+            var end = s.getLevel(Level.END);
+            check(end.getBlockEntity(chest) instanceof Container, "outpost missing while waiting for pearls");
+            var reserve = (Container) end.getBlockEntity(chest);
+            check(reserve.countItem(Items.BOW) == 7, "outpost stocked before crossing");
+            reserve.removeItem(0, 1);
+            log("outpost ready at 1/3, marked supply by removing one bow");
+        });
         retreat(1);
         stagePlacer(2);
         click(-3, 2, 1);
@@ -535,6 +546,11 @@ public final class CampaignCheck implements FabricClientGameTest {
         });
         client.waitTicks(20);
         cross(true);
+        server.runOnServer(s -> {
+            var reserve = (Container) aircraft.level.getBlockEntity(chest);
+            check(reserve.countItem(Items.BOW) == 6, "outpost was restocked on retreat or transit");
+            log("original six bows remain after both retreats and crossing");
+        });
     }
 
     private void stagePlacer(int pearls) {
