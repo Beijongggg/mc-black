@@ -39,6 +39,12 @@ public class FlightPiece extends Display.BlockDisplay {
         display.mcblack$delay(0);
     }
 
+    void shape(Flight.Point origin, Quaternionf rotation, Vector3f corner, Vector3f scale) {
+        setPos(origin.x(), origin.y(), origin.z());
+        display.mcblack$transform(new Transformation(rotation.transform(corner), rotation, scale, null));
+        display.mcblack$delay(0);
+    }
+
     void carry(ServerPlayer player, Flight.Point feet) {
         var attachment = player.getVehicleAttachmentPoint(this);
         setPos(feet.x() + attachment.x, feet.y() + attachment.y, feet.z() + attachment.z);

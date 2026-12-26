@@ -31,6 +31,8 @@ final class RopeLadder {
         if (!deployed()) tickLine();
     }
 
+    java.util.Set<UUID> hangers() { return java.util.Set.copyOf(climbers.keySet()); }
+    void release(UUID id) { climbers.remove(id); }
     boolean holding(UUID id) { return climbers.containsKey(id); }
 
     boolean descend(UUID id) {

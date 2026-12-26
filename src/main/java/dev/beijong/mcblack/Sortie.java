@@ -27,6 +27,8 @@ public final class Sortie implements Flight.Airspace {
     final Deck deck = new Deck(this);
     final Pursuit pursuit = new Pursuit();
     final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
+    final RopeLadder ladder = new RopeLadder(flight, (x, y, z) -> blocks.containsKey(new BlockPos(x, y, z)));
+    final Rescue rescue = new Rescue(this);
     private final Assembly assembly = new Assembly();
     final Map<BlockPos, SimpleContainer> cargo = assembly.cargo;
     private final Set<UUID> welcomed = new HashSet<>();
@@ -47,6 +49,7 @@ public final class Sortie implements Flight.Airspace {
     }
 
     public Flight flight() { return flight; }
+    public boolean climbing(UUID id) { return ladder.holding(id); }
 
     void placed(ServerPlayer player, BlockPos pos) {
         if (blocks.isEmpty() && player.level() == level) assembly.placed(pos);
@@ -73,7 +76,9 @@ public final class Sortie implements Flight.Airspace {
         if (blocks.isEmpty()) return "机体已在地面。";
         if (!flight.landed() || !nearby(player)) return "请先落稳，在机旁拆解。";
         if (flight.aboard() > 0) return "请全员 /black leave 离机后拆解。";
+        if (!ladder.hangers().isEmpty()) return "梯上还有人，暂不能拆解。";
         if (!assembly.restore(level, flight, blocks)) return "还原区域有障碍，请换一片空地。";
+        ladder.haul();
         clearProjections();
         return "机体已还原，可继续拆改。";
     }
@@ -81,6 +86,7 @@ public final class Sortie implements Flight.Airspace {
     String board(ServerPlayer player, Flight.Role role) {
         if (blocks.isEmpty()) return "请先用 /black assemble 装配直升机。";
         UUID id = player.getUUID();
+        if (climbing(id)) return "请先沿梯爬回甲板。";
         if (!flight.crew().containsKey(id) && !nearby(player)) return "请在地面走到直升机旁登机。";
         if (!flight.board(id, role)) return "席位已有人，请先协调换岗。";
         if (role == Flight.Role.CABIN) {
@@ -117,6 +123,7 @@ public final class Sortie implements Flight.Airspace {
     }
 
     void remove(UUID id) {
+        ladder.release(id);
         flight.remove(id);
         DeckSync.send(player(id), null);
         unseat(id);
@@ -131,6 +138,11 @@ public final class Sortie implements Flight.Airspace {
     }
 
     String leave(ServerPlayer player) {
+        if (climbing(player.getUUID())) {
+            remove(player.getUUID());
+            player.teleportTo(player.getX(), player.getY(), player.getZ());
+            return "已松手。";
+        }
         if (!flight.crew().containsKey(player.getUUID())) return "你已在机外。";
         remove(player.getUUID());
         var exit = flight.world(-3.5, 0, 0);
@@ -168,6 +180,7 @@ public final class Sortie implements Flight.Airspace {
             else if (flight.walking(id)) walk(passenger);
             else if (!seat(passenger)) remove(id);
         }
+        rescue.tick();
         if (ticks++ % 5 == 0 || flight.signal()) {
             var text = Component.literal(status());
             for (UUID id : flight.crew().keySet()) player(id).sendOverlayMessage(text);
@@ -232,11 +245,13 @@ public final class Sortie implements Flight.Airspace {
     }
 
     void clearProjections() {
+        rescue.clear();
         projections.values().forEach(FlightPiece::discard);
         projections.clear();
     }
 
     void close() {
+        ladder.hangers().forEach(this::remove);
         pursuit.reset();
         List.copyOf(seats.keySet()).forEach(this::remove);
         clearProjections();

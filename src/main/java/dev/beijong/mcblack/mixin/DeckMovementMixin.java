@@ -20,7 +20,7 @@ abstract class DeckMovementMixin {
     private void mcblack$onDeck(double x, double y, double z, float yaw, float pitch,
                                 boolean ground, boolean collision, CallbackInfo ci) {
         var sortie = BlackEscape.current();
-        if (sortie != null && sortie.flight().walking(player.getUUID())) {
+        if (sortie != null && (sortie.flight().walking(player.getUUID()) || sortie.climbing(player.getUUID()))) {
             player.absSnapRotationTo(Mth.wrapDegrees(yaw), Mth.wrapDegrees(pitch));
             clientIsFloating = false;
             ci.cancel();
