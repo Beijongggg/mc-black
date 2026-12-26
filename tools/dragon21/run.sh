@@ -2,7 +2,7 @@
 # Isolated one-client and six-player End battle in a copy of this working tree.
 set -euo pipefail
 cd "$(dirname "$0")"/../..
-mkdir -p build
+mkdir -p "${DRAGON_BUILD:-$PWD/build}"
 work=$(mktemp -d "${DRAGON_BUILD:-$PWD/build}/dragon21.XXXXXXXX")
 echo "[dragon21] $work"
 cp -r build.gradle settings.gradle gradle.properties gradle gradlew src "$work/"

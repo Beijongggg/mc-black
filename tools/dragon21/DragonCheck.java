@@ -1,13 +1,8 @@
 package dev.beijong.mcblack;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Comparator;
-import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
-import net.minecraft.world.entity.projectile.arrow.Arrow;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.phys.Vec3;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -16,16 +11,27 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
-import net.minecraft.world.level.GameType;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
+import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.player.Input;
-import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public final class DragonCheck implements FabricClientGameTest {
     private final List<ScriptCrew> crew = new ArrayList<>();
@@ -58,12 +64,18 @@ public final class DragonCheck implements FabricClientGameTest {
                 command("start");
                 client.waitTicks(12);
                 approach();
-                if ("ladder".equals(System.getenv("MCBLACK_DRAGON_PART"))) {
+                var part = System.getenv("MCBLACK_DRAGON_PART");
+                if ("ladder".equals(part)) {
                     ladderHud();
                 } else {
                     equip();
-                    flyby();
-                    tower();
+                    if (!"melee".equals(part)) {
+                        flyby();
+                        tower();
+                    }
+                    land();
+                    melee();
+                    victory();
                 }
             } finally {
                 server.runOnServer(s -> {
@@ -75,11 +87,11 @@ public final class DragonCheck implements FabricClientGameTest {
         log("PASS");
     }
 
-
     private void approach() {
         server.runOnServer(s -> {
             aircraft = BlackEscape.current();
             aircraft.player(id).setGameMode(GameType.SURVIVAL);
+            crew.forEach(bot -> bot.player().setGameMode(GameType.SURVIVAL));
             var pilot = crew.getFirst().player();
             for (int x = -3; x >= -5; x--) {
                 var pos = new BlockPos(x, 159, -1);
@@ -176,6 +188,12 @@ public final class DragonCheck implements FabricClientGameTest {
             var inv = aircraft.player(id).getInventory();
             check(inv.getItem(4).is(Items.BOW) && inv.getItem(5).is(Items.IRON_PICKAXE)
                     && inv.getItem(6).is(Items.IRON_SWORD) && inv.countItem(Items.ARROW) == 64, "client took kit");
+            var stock = (Container) aircraft.level.getBlockEntity(STOCK);
+            for (int i = 0; i < crew.size(); i++) {
+                var other = crew.get(i).player().getInventory();
+                other.setItem(4, stock.removeItem(15 + i, 1));
+                other.setSelectedSlot(4);
+            }
             log("survival took bow, iron pickaxe, iron sword and 64 arrows from pad");
             aircraft.player(id).teleportTo(-3, 79, -89.5);
         });
@@ -195,6 +213,7 @@ public final class DragonCheck implements FabricClientGameTest {
     private EndCrystal exposed, caged;
     private int turning;
     private UUID arrowId;
+    private boolean shootingThroughRoof;
 
     private boolean cage(EndCrystal crystal) {
         var center = crystal.blockPosition();
@@ -207,6 +226,17 @@ public final class DragonCheck implements FabricClientGameTest {
         var f = aircraft.flight;
         for (int i = 0; i < ticks; i++) f.walk(id, forward, left, f.yaw(), false,
                 (x, y, z) -> aircraft.blocks.containsKey(new BlockPos(x, y, z)));
+    }
+
+    private void walkToExtension() {
+        // The first free cabin position changes after swapping crew on the island.
+        var feet = aircraft.flight.crew().get(id);
+        int dz = -1 - (int) feet.z();
+        walk(Integer.signum(dz), 0, 5 * Math.abs(dz));
+        walk(0, -1, 5 * ((int) feet.x() + 5));
+        var end = aircraft.flight.crew().get(id);
+        log("walk from " + feet + " to " + end);
+        check(end != null && end.x() < -4.5, "stand on oak extension");
     }
 
     private void flyby() {
@@ -222,10 +252,9 @@ public final class DragonCheck implements FabricClientGameTest {
             log("vanilla dragon, " + crystals.size() + " crystals, target " + exposed.position() + " caged " + caged.position());
             var f = aircraft.flight;
             f.holdAt(new Flight.Point(exposed.getX() + 15, exposed.getY() + 2, exposed.getZ() - 8));
-            walk(-1, 0, 5);
-            walk(0, -1, 30);
-            check(f.crew().get(id).x() < -4.5, "stand on oak extension");
-            return exposed.position().add(0, 1.45, 0);
+            walkToExtension();
+            // Allow for arrow drop and the deck's motion while releasing the bow.
+            return exposed.position().add(0, 1.45, -.4);
         });
         client.getInput().pressKey(o -> o.keyHotbarSlots[4]);
         client.waitTicks(15);
@@ -339,21 +368,182 @@ public final class DragonCheck implements FabricClientGameTest {
         input.holdKey(o -> o.keyUse);
         client.waitTicks(22);
         capture("through");
+        server.runOnServer(s -> {
+            shootingThroughRoof = true;
+            arrowId = null;
+        });
         input.releaseKey(o -> o.keyUse);
         client.waitTicks(12);
         server.runOnServer(s -> {
             var p = aircraft.player(id);
             log("shot from " + p.position() + " health=" + p.getHealth() + " arrows=" + p.getInventory().countItem(Items.ARROW)
                     + " caged crystal broken=" + caged.isRemoved());
-            check(caged.isRemoved() && p.getInventory().countItem(Items.ARROW) == 62 && aircraft.climbing(id),
+            shootingThroughRoof = false;
+            check(arrowId != null && caged.isRemoved() && p.getInventory().countItem(Items.ARROW) == 62 && aircraft.climbing(id),
                     "shoot through mined bar");
         });
+        capture("caged");
         input.holdKeyFor(o -> o.keyJump, 18);
         client.waitTicks(4);
         server.runOnServer(s -> {
             check(aircraft.flight.aboard() == 7, "back aboard after second crystal");
             crew.getFirst().command(s, "haul");
         });
+    }
+
+    private int surface(int x, int z) {
+        return aircraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+    }
+
+    // Find a flat patch on this seed. Do not place a pad or remove any terrain.
+    private Flight.Point landing() {
+        for (int x = 28; x >= 13; x--) for (int z = -x/3; z <= x/3; z++) {
+            int y = surface(x, z);
+            boolean flat = true;
+            for (int dx = -5; dx <= 2; dx++) for (int dz = -3; dz <= 4; dz++) {
+                int h = surface(x + dx, z + dz);
+                if (h > y || (Math.abs(dx) == 2 && Math.abs(dz) == 2 && h != y)) flat = false;
+            }
+            if (flat) return new Flight.Point(x + .5, y + 4, z + .5);
+        }
+        throw new AssertionError("no landing spot east of podium");
+    }
+
+    private EnderDragon dragon;
+    private int ground;
+    private Flight.Point door;
+
+    private void land() {
+        server.runOnServer(s -> {
+            var f = aircraft.flight;
+            var hovering = landing();
+            log("landing approach " + hovering);
+            f.holdAt(hovering);
+            crew.getFirst().verticalInput(false, true);
+        });
+        client.waitTicks(22);
+        server.runOnServer(s -> {
+            crew.getFirst().verticalInput(false, false);
+            var f = aircraft.flight;
+            log("landed " + f.position() + " " + aircraft.status());
+            check(f.landed() && f.aboard() == 7 && aircraft.supported(f.position()), "pilot landed on island");
+            door = f.world(-3.5, 0, 0);
+            ground = surface(0, -9);
+        });
+        command("leave");
+        client.getInput().pressKey(o -> o.keyHotbarSlots[6]);
+        look(new Vec3(.5, ground + 2, .5));
+        client.waitTicks(8);
+        capture("ground");
+        server.runOnServer(s -> {
+            var p = aircraft.player(id);
+            check(p.onGround() && aircraft.flight.aboard() == 6 && p.getMainHandItem().is(Items.IRON_SWORD),
+                    "survival player on island");
+            log("left aircraft at " + p.position() + " sword=" + p.getMainHandItem());
+            // Skip the other towers; let the original dragon fight resolve every sword hit.
+            var skipped = new ArrayList<EndCrystal>();
+            for (var entity : aircraft.level.getAllEntities()) if (entity instanceof EndCrystal c) skipped.add(c);
+            skipped.forEach(EndCrystal::discard);
+            log("fixture: remaining crystals removed=" + skipped.size());
+            dragon = aircraft.level.getDragons().getFirst();
+            dragon.snapTo(.5, ground + 2, .5, 0, 0);
+            dragon.setDeltaMovement(Vec3.ZERO);
+            dragon.yRotA = 0;
+            dragon.getPhaseManager().setPhase(EnderDragonPhase.SITTING_ATTACKING);
+            dragon.setHealth(40);
+            log("staged vanilla dragon at " + dragon.position() + " hp=" + dragon.getHealth());
+        });
+        client.waitTicks(14);
+        capture("perch");
+    }
+
+    private void melee() {
+        server.runOnServer(s -> aircraft.player(id).teleportTo(.5, ground, -8.65));
+        client.waitTicks(6);
+        int dragonId = server.computeOnServer(s -> dragon.getId());
+        var target = client.computeOnClient(mc -> ((EnderDragon) mc.level.getEntity(dragonId)).head.getBoundingBox().getCenter());
+        look(target);
+        client.waitTicks(3);
+        capture("sword");
+        client.runOnClient(mc -> log("client eye=" + mc.player.getEyePosition() + " target=" + target +
+                " hit=" + mc.hitResult.getType() + " " + mc.hitResult.getLocation()));
+        check(client.computeOnClient(mc -> mc.hitResult instanceof EntityHitResult hit
+                && hit.getEntity() instanceof EnderDragonPart), "client crosshair on dragon");
+        client.getInput().pressKey(o -> o.keyAttack);
+        client.waitTicks(4);
+        server.runOnServer(s -> {
+            log("client sword hp 40 -> " + dragon.getHealth() + " source=" + dragon.getLastDamageSource());
+            check(dragon.getHealth() < 40 && dragon.getLastDamageSource().getEntity() == aircraft.player(id),
+                    "client sword damaged dragon");
+        });
+        capture("first-hit");
+        server.runOnServer(s -> aircraft.player(id).teleportTo(door.x(), door.y(), door.z()));
+        client.waitTicks(6);
+        look(new Vec3(.5, ground + 2, .5));
+        for (int i = 0; i < crew.size(); i++) {
+            var mate = crew.get(i);
+            var role = i == 0 ? "pilot" : i == 1 ? "copilot" : "board";
+            server.runOnServer(s -> {
+                mate.command(s, "leave");
+                mate.player().teleportTo(.5, ground, -8.65);
+                mate.player().setYRot(0);
+            });
+            client.waitTicks(3);
+            server.runOnServer(s -> {
+                var p = mate.player();
+                var head = dragon.head;
+                float before = dragon.getHealth();
+                log(p.getName().getString() + " at " + p.position() + " target " + head.getBoundingBox()
+                        + " ready=" + p.getAttackStrengthScale(0));
+                check(p.getMainHandItem().is(Items.IRON_SWORD) && p.isWithinAttackRange(p.getMainHandItem(),
+                        head.getBoundingBox(), 0), "melee reach");
+                p.connection.handleAttack(new ServerboundAttackPacket(head.getId()));
+                float after = dragon.getHealth();
+                log(p.getName().getString() + " hp " + before + " -> " + after);
+                check(after < before && (after == 0) == (mate == crew.getLast()) && dragon.getLastDamageSource().getEntity() == p,
+                        "crew sword damaged dragon");
+                p.teleportTo(door.x(), door.y(), door.z());
+                mate.command(s, role);
+                check(aircraft.flight.aboard() == 6, "return to post");
+            });
+            if (mate != crew.getLast()) client.waitTicks(11);
+        }
+        capture("last-hit");
+    }
+
+    private void victory() {
+        server.runOnServer(s -> aircraft.player(id).teleportTo(door.x(), door.y(), door.z()));
+        client.waitTicks(4);
+        command("board");
+        server.runOnServer(s -> {
+            walkToExtension();
+            check(aircraft.flight.aboard() == 7 && aircraft.blocks.equals(built)
+                    && aircraft.cargo.get(BARREL).countItem(Items.COAL) == 11 && BlackEscape.current() == aircraft,
+                    "same aircraft, cargo, platform and all seven after battle");
+            crew.getFirst().player().setYRot(0);
+            crew.getFirst().verticalInput(true, false);
+        });
+        client.waitTicks(80);
+        look(new Vec3(.5, ground + 11, .5));
+        capture("death");
+        client.waitTicks(24);
+        server.runOnServer(s -> {
+            crew.getFirst().verticalInput(false, false);
+            check(aircraft.flight.airborne(), "climb above podium");
+        });
+        for (int i = 0; i < 23 && !hud.contains("中央返回门"); i++) client.waitTicks(10);
+        server.runOnServer(s -> {
+            int portals = 0;
+            for (var pos : BlockPos.betweenClosed(-3, ground - 6, -3, 3, ground + 6, 3))
+                if (aircraft.level.getBlockState(pos).is(Blocks.END_PORTAL)) portals++;
+            log("dragon removed=" + dragon.isRemoved() + " central portal blocks=" + portals + " " + aircraft.status());
+            check(dragon.isRemoved() && aircraft.level.getDragonFight().hasPreviouslyKilledDragon()
+                    && portals > 0, "vanilla End exit");
+        });
+        check(hud.contains("→ 中央返回门") && hud.contains("7/7"), hud);
+        look(new Vec3(.5, ground, .5));
+        client.waitTicks(8);
+        capture("return");
     }
 
     private void look(Vec3 target) {
@@ -366,13 +556,15 @@ public final class DragonCheck implements FabricClientGameTest {
 
     private void observe(MinecraftServer s) {
         crew.forEach(ScriptCrew::tickConnection);
-        if (crew.isEmpty() || turning == 0) return;
-        if (turning == 17) crew.getFirst().verticalInput(false, false);
-        crew.getFirst().player().setYRot(Math.min(30, turning++ - 18));
+        if (crew.isEmpty()) return;
+        if (turning > 0) {
+            if (turning == 17) crew.getFirst().verticalInput(false, false);
+            crew.getFirst().player().setYRot(Math.min(30, turning++ - 18));
+        } else if (!shootingThroughRoof) return;
         for (var entity : aircraft.level.getAllEntities()) {
             if (entity instanceof Arrow arrow && arrow.getOwner() == aircraft.player(id)) {
                 arrowId = arrow.getUUID();
-                log("arrow at " + arrow.position() + " yaw=" + aircraft.flight.yaw());
+                log("arrow " + arrowId + " at " + arrow.position() + " yaw=" + aircraft.flight.yaw());
             }
         }
     }
