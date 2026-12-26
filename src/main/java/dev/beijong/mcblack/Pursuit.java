@@ -19,6 +19,8 @@ final class Pursuit {
     private Chase route;
     private BlackTide tide;
 
+    void revive(UUID id) { survivors.remove(id); }
+
     void reset() {
         tide = null;
         survivors.clear();
