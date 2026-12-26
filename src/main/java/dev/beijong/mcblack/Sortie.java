@@ -141,7 +141,8 @@ public final class Sortie implements Flight.Airspace {
     boolean transfer(ServerLevel destination, Flight.Point previous) {
         var passengers = flight.crew().keySet().stream().map(this::player).toList();
         if (passengers.size() != 7 || passengers.stream().anyMatch(p -> p == null || !p.isAlive()
-                || p.isSpectator() || !flight.walking(p.getUUID()) && p.getVehicle() != seats.get(p.getUUID()))) {
+                || p.isSpectator() || !flight.walking(p.getUUID())
+                && (!p.isPassenger() || p.getVehicle() != seats.get(p.getUUID())))) {
             flight.holdAt(previous);
             return false;
         }
@@ -195,8 +196,7 @@ public final class Sortie implements Flight.Airspace {
         if (blocks.isEmpty()) return "待装配。空手右键磁石或 /black assemble。";
         String phase = flight.fuelHeat() == 0 ? (flight.airborne() ? "下沉" : "停机")
                 : flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
-        GateRoute target = level.dimension() == Level.NETHER ? GateRoute.END : GateRoute.NETHER;
-        return target.hud(flight, phase)
+        return (level.dimension() == Level.NETHER ? GateRoute.END : GateRoute.NETHER).hud(flight, phase)
                 + (level.dimension() == Level.OVERWORLD ? Supplies.markers(flight) : "");
     }
 
