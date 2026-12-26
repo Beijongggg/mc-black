@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -144,7 +145,7 @@ public final class Sortie implements Flight.Airspace {
     String status() {
         if (blocks.isEmpty()) return "待装配。空手右键磁石或 /black assemble。";
         String phase = flight.landed() ? "怠速" : flight.airborne() ? "飞行" : "起飞";
-        return Instruments.hud(flight.fuelPercent(), flight.aboard(), flight.bearing(0.5, 700.5), phase);
+        return (level.dimension() == Level.NETHER ? GateRoute.END : GateRoute.NETHER).hud(flight, phase);
     }
 
     void tick() {
